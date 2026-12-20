@@ -1,0 +1,95 @@
+import { ScrollView } from "std-widgets.slint";
+import { DadoTheme, Heading, Muted, FieldLabel, Button, CheckBox, Divider, SectionTitle, LineEdit, TextEdit } from "theme.slint";
+
+export component SuiteOverlay inherits Rectangle {
+    in property <string> app-name; in property <image> app-logo; in property <string> version;
+    in property <bool> es; in property <bool> welcome;
+    in-out property <bool> show-welcome; in-out property <bool> auto-check;
+    in property <bool> checking; in property <string> update-text; in property <string> update-url;
+    in property <string> release-notes;
+    in-out property <string> kind; in-out property <string> subject; in-out property <string> message; in-out property <string> email;
+    in property <string> feedback-status; in property <bool> sending;
+    callback command(string);
+    private property <bool> form;
+    private property <bool> compact: root.height < 670px;
+    background: DadoTheme.canvas;
+    TouchArea {}
+    ScrollView {
+        VerticalLayout { alignment: center; padding: root.compact ? 12px : 24px;
+            HorizontalLayout { alignment: center;
+                Rectangle { width: min(590px, root.width - (root.compact ? 24px : 48px)); min-height: content.min-height; border-radius: 20px; border-width: 1px; border-color: DadoTheme.line; background: DadoTheme.panel;
+                    content := VerticalLayout { spacing: root.compact ? 6px : 12px; padding: root.compact ? 15px : 27px;
+                        HorizontalLayout { spacing: 15px;
+                            Image { source: root.app-logo; width: root.compact ? 40px : 52px; height: self.width; }
+                            VerticalLayout { alignment: center; spacing: 3px;
+                                Heading { text: root.app-name; font-size: 26px; }
+                                Muted { text: "Dado Estudio  ·  v" + root.version; }
+                            }
+                            if !root.welcome: Button { text: root.es ? "Cerrar" : "Close"; icon: @image-url("icons/close.svg"); compact: true; ghost: true; clicked => { root.command("close"); } }
+                        }
+                        Divider {}
+                        if !root.form: Heading { text: root.welcome ? (root.es ? "Bienvenido" : "Welcome") : (root.es ? "Información y soporte" : "About & support"); font-size: 20px; }
+                        if !root.form: Rectangle { border-radius: 12px; background: DadoTheme.canvas; min-height: values.min-height;
+                            values := VerticalLayout { padding: root.compact ? 9px : 14px; spacing: root.compact ? 4px : 8px;
+                                for benefit in (root.es ? ["Sin ánimo de lucro", "Sin telemetría ni recopilación de datos", "Totalmente gratuito", "Código abierto"] : ["Non-profit", "No telemetry or data collection", "Completely free", "Open source"]): HorizontalLayout {
+                                    spacing: 9px;
+                                    Image { source: @image-url("icons/check.svg"); width: 16px; height: 16px; colorize: DadoTheme.accent; }
+                                    Text { text: benefit; color: DadoTheme.text; font-size: 13px; vertical-alignment: center; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                        if !root.form: Muted { text:root.es ? "Las actualizaciones y los mensajes voluntarios no acceden a tus datos locales." : "Update checks and voluntary messages do not access your local data."; }
+                        if !root.form: Rectangle { border-radius: 10px; background: DadoTheme.selected; min-height: tip.min-height;
+                            tip := HorizontalLayout { padding: root.compact ? 8px : 12px; spacing: 10px;
+                                Image { source: @image-url("icons/lightbulb.svg"); width: 22px; height: 22px; colorize: DadoTheme.accent; }
+                                VerticalLayout { spacing: 4px;
+                                    FieldLabel { text: root.es ? "Consejo" : "Tip"; }
+                                    Text { color: DadoTheme.text; font-size: 13px; wrap: word-wrap;
+                                        text: root.app-name == "DadoPass" ? (root.es ? "Usa una contraseña diferente para cada cuenta y el generador para crear claves seguras." : "Use a different password for every account and generate strong passwords.") :
+                                              root.app-name == "DadoMail" ? (root.es ? "Usa el buscador para encontrar mensajes de cualquiera de tus cuentas. Las imágenes externas no se cargan automáticamente." : "Use search to find mail across your accounts. Remote images are not loaded automatically.") :
+                                              root.app-name == "DadoNotes" ? (root.es ? "Captura una región con Ctrl+Alt+S o ⌘+⌥+S en macOS." : "Capture a region with Ctrl+Alt+S or ⌘+⌥+S on macOS.") :
+                                              (root.es ? "Usa el modo de solo lectura al explorar bases de datos de producción." : "Use read-only mode when exploring production databases.");
+                                    }
+                                }
+                            }
+                        }
+                        if !root.form: Rectangle { border-radius: 10px; background: DadoTheme.canvas; min-height: update-content.min-height;
+                            update-content := VerticalLayout { padding: root.compact ? 9px : 14px; spacing: root.compact ? 4px : 8px;
+                                HorizontalLayout { SectionTitle { text: root.es ? "Actualizaciones" : "Updates"; } Button { text: root.es ? "Buscar actualizaciones" : "Check for updates"; icon: @image-url("icons/refresh.svg"); compact: true; enabled: !root.checking; clicked => { root.command("check"); } } }
+                                Muted { text: root.checking ? (root.es ? "Consultando el catálogo…" : "Checking catalogue…") : root.update-text; }
+                                if !root.update-url.is-empty: Button { text: root.es ? "Descargar actualización" : "Download update"; primary: true; icon: @image-url("icons/download.svg"); clicked => { root.command("download"); } }
+                                if !root.release-notes.is-empty: Muted { text: root.release-notes; }
+                            }
+                        }
+                        if !root.form: CheckBox { min-height:root.compact ? 24px : 28px; text: root.es ? "Buscar actualizaciones al iniciar" : "Check for updates at startup"; checked <=> root.auto-check; toggled => { root.command("preferences"); } }
+                        if !root.form: CheckBox { min-height:root.compact ? 24px : 28px; text: root.es ? "Mostrar esta bienvenida al iniciar" : "Show this welcome screen at startup"; checked <=> root.show-welcome; toggled => { root.command("preferences"); } }
+                        if !root.form: HorizontalLayout { spacing: 8px;
+                            Button { text: root.es ? "Invítame a un café" : "Buy me a coffee"; icon: @image-url("icons/coffee.svg"); clicked => { root.command("coffee"); } }
+                            if root.welcome: Button { text: root.es ? "Continuar" : "Continue"; primary: true; icon: @image-url("icons/check.svg"); clicked => { root.command("close"); } }
+                        }
+                        if !root.welcome && !root.form: HorizontalLayout { spacing: 8px;
+                            Button { text: root.es ? "Web" : "Website"; icon: @image-url("icons/globe.svg"); clicked => { root.command("website"); } }
+                            Button { text: "GitHub"; icon: @image-url("icons/external.svg"); clicked => { root.command("releases"); } }
+                            Button { text: root.es ? "Contacto y sugerencias" : "Contact & feedback"; icon: @image-url("icons/message.svg"); clicked => { root.form = true; } }
+                        }
+
+                        if root.form: HorizontalLayout { Button { text: root.es ? "Volver" : "Back"; icon: @image-url("icons/arrow-left.svg"); compact: true; clicked => { root.form = false; } } Heading { text: root.es ? "Soporte" : "Support"; } }
+                        if root.form: HorizontalLayout { spacing: 6px;
+                            Button { text: "Bugs"; checked: root.kind == "bugs"; clicked => { root.kind = "bugs"; } }
+                            Button { text: root.es ? "Sugerencias" : "Suggestions"; checked: root.kind == "feature_requests"; clicked => { root.kind = "feature_requests"; } }
+                            Button { text: root.es ? "Contacto" : "Contact"; checked: root.kind == "contacts"; clicked => { root.kind = "contacts"; } }
+                        }
+                        if root.form: FieldLabel { text: root.es ? "Correo electrónico (obligatorio para contacto)" : "Email (required for contact)"; }
+                        if root.form: LineEdit { text <=> root.email; enabled: !root.sending; }
+                        if root.form: FieldLabel { text: root.es ? "Asunto" : "Subject"; }
+                        if root.form: LineEdit { text <=> root.subject; enabled: !root.sending; }
+                        if root.form: FieldLabel { text: root.es ? "Mensaje (no incluyas contraseñas ni datos privados)" : "Message (do not include passwords or private data)"; }
+                        if root.form: TextEdit { text <=> root.message; min-height: 120px; enabled: !root.sending; }
+                        if root.form: Muted { text: root.feedback-status; }
+                        if root.form: Button { text: root.sending ? (root.es ? "Enviando…" : "Sending…") : (root.es ? "Enviar" : "Send"); primary: true; enabled: !root.sending && !root.subject.is-empty && !root.message.is-empty && (root.kind != "contacts" || !root.email.is-empty); clicked => { root.command("feedback"); } }
+                    }
+                }
+            }
+        }
+    }
+}

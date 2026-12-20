@@ -1,0 +1,7 @@
+DadoMail - portable desktop application
+Run DadoMail.exe. No installation of a separate browser runtime is needed.
+Settings, mail cache and drafts are stored in the user's application data directory.
+Passwords and OAuth tokens are stored in the operating system credential vault.
+This first development version requires provider authentication and network verification.
+Source, documentation and support: https://github.com/LuisSantiago/DadoMail
+MIT license. This package is not a signed Microsoft Store release.

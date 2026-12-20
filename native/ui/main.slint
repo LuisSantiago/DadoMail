@@ -1,0 +1,300 @@
+import { ListView, ScrollView, ComboBox, Palette } from "std-widgets.slint";
+import { DadoTheme, Heading, Muted, FieldLabel, Button, SideButton, CheckBox, Divider, SectionTitle, LineEdit, TextEdit, ScrollRail } from "theme.slint";
+import { SuiteOverlay } from "suite.slint";
+
+export struct NavRow { key:string, label:string, subtitle:string, kind:string, count:string, depth:int, selected:bool, initials:string, expanded:bool }
+export struct MailRow { key:string, sender:string, subject:string, date:string, account:string, unread:bool, starred:bool, initials:string }
+export struct AttachmentRow { label:string, detail:string, index:int }
+component NavItem inherits Rectangle {
+    in property <NavRow> item;
+    in property <bool> enabled:true;
+    callback activate();
+    height:root.item.kind=="account" ? 43px : 35px;
+    border-radius:7px;
+    background:root.item.selected ? DadoTheme.selected : hover.has-hover ? DadoTheme.hover : transparent;
+    accessible-role:button; accessible-label:root.item.label; accessible-action-default => {root.activate();}
+    HorizontalLayout { padding-left:7px+root.item.depth*14px; padding-right:8px; spacing:9px;
+        if root.item.kind=="account": Rectangle { width:27px; height:27px; border-radius:8px; background:DadoTheme.selected; Text {text:root.item.initials; font-size:11px; color:DadoTheme.accent; horizontal-alignment:center; vertical-alignment:center; overflow:elide;} }
+        if root.item.kind!="account": Image { width:17px; height:17px; colorize:root.item.selected ? DadoTheme.accent : DadoTheme.muted; source:root.item.kind=="inbox" ? @image-url("icons/inbox.svg") : root.item.kind=="sent" ? @image-url("icons/send.svg") : root.item.kind=="drafts" ? @image-url("icons/edit.svg") : root.item.kind=="star" ? @image-url("icons/star.svg") : root.item.kind=="trash" ? @image-url("icons/trash.svg") : root.item.kind=="archive" ? @image-url("icons/archive.svg") : @image-url("icons/folder.svg"); }
+        VerticalLayout { alignment:center; spacing:2px; horizontal-stretch:1;
+            Text { text:root.item.label; color:root.item.selected ? DadoTheme.accent : DadoTheme.text; font-size:13px; font-weight:root.item.selected || root.item.kind=="account" ? 650 : 450; overflow:elide; }
+            if !root.item.subtitle.is-empty: Text {text:root.item.subtitle; font-size:10px; color:DadoTheme.muted; overflow:elide;}
+        }
+        if root.item.kind=="account": Image { source:root.item.expanded ? @image-url("icons/chevron-down.svg") : @image-url("icons/chevron-right.svg"); width:13px;height:13px;colorize:DadoTheme.muted; }
+        if !root.item.count.is-empty: Text { text:root.item.count; font-size:11px; font-weight:600; color:root.item.selected ? DadoTheme.accent : DadoTheme.muted; vertical-alignment:center; }
+    }
+    hover:=TouchArea {enabled:root.enabled; mouse-cursor:pointer; clicked=>{root.activate();}}
+}
+component MessageItem inherits Rectangle {
+    in property <MailRow> item;
+    in property <bool> selected;
+    callback activate();
+    height:91px;
+    border-radius:8px;
+    background:root.selected ? DadoTheme.selected : hover.has-hover ? DadoTheme.hover : DadoTheme.panel;
+    if root.selected: Rectangle {x:0px;y:10px;width:3px;height:parent.height - 20px; border-radius:2px; background:DadoTheme.accent;}
+    HorizontalLayout { padding:10px; spacing:9px;
+        Rectangle {width:33px;height:33px;border-radius:11px;background:root.item.unread ? DadoTheme.selected : DadoTheme.canvas; border-width:1px;border-color:DadoTheme.line;
+            Text {text:root.item.initials; color:DadoTheme.accent; font-weight:650; font-size:12px; horizontal-alignment:center; vertical-alignment:center;}
+        }
+        VerticalLayout {spacing:4px; horizontal-stretch:1;
+            HorizontalLayout {spacing:5px;
+                Text {text:root.item.sender; color:DadoTheme.text; font-weight:root.item.unread ? 700 : 550; font-size:13px; overflow:elide; horizontal-stretch:1;}
+                Text {text:root.item.date; color:DadoTheme.muted; font-size:10px; }
+            }
+            Text {text:root.item.subject; color:DadoTheme.text; font-weight:root.item.unread ? 650 : 450; font-size:12px; overflow:elide;}
+            HorizontalLayout {spacing:5px;
+                if root.item.unread: Rectangle {width:7px;height:7px;border-radius:4px;background:DadoTheme.accent;}
+                Text {text:root.item.account; color:DadoTheme.muted;font-size:10px; overflow:elide; horizontal-stretch:1;}
+                if root.item.starred: Image {source:@image-url("icons/star.svg");colorize:DadoTheme.accent;width:14px;height:14px;}
+            }
+        }
+    }
+    hover:=TouchArea {mouse-cursor:pointer;clicked=>{root.activate();}}
+    accessible-role:button; accessible-label:root.item.sender+" "+root.item.subject; accessible-action-default=>{root.activate();}
+}
+export component AppWindow inherits Window {
+    title:"DadoMail"; icon:@image-url("../../app-icon.svg"); preferred-width:1320px; preferred-height:820px; min-width:940px; min-height:630px; background:DadoTheme.canvas;
+    in-out property <bool> es:true; in-out property <bool> dark:true; in-out property <string> version; in-out property <bool> busy; in-out property <string> status;
+    in-out property <[NavRow]> navigation; in-out property <[MailRow]> messages; in-out property <string> selected-id; in-out property <string> folder-title; in-out property <string> folder-detail;
+    in-out property <string> search; in-out property <bool> unread-only; in-out property <bool> more; in-out property <bool> has-accounts; in-out property <bool> account-selected;
+    in-out property <bool> message-selected; in-out property <bool> message-unread; in-out property <bool> message-starred; in-out property <bool> message-movable; in-out property <bool> message-trashable; in-out property <bool> message-archivable;
+    in-out property <string> read-subject; in-out property <string> read-from; in-out property <string> read-to; in-out property <string> read-date; in-out property <string> read-body; in-out property <string> read-account; in-out property <string> read-initials; in-out property <[AttachmentRow]> read-attachments;
+    in-out property <[string]> destinations; in-out property <int> move-index:-1;
+    in-out property <bool> composer; in-out property <bool> compose-sending; in-out property <[string]> account-options; in-out property <int> compose-account:-1; in-out property <string> compose-to; in-out property <string> compose-cc; in-out property <string> compose-bcc; in-out property <string> compose-subject; in-out property <string> compose-body; in-out property <[AttachmentRow]> compose-files;
+    in-out property <bool> account-form; in-out property <bool> editing-account; in-out property <string> p-provider:"Gmail"; in-out property <string> p-protocol:"IMAP"; in-out property <string> p-auth:"OAuth"; in-out property <string> p-name; in-out property <string> p-email; in-out property <string> p-user; in-out property <string> p-password; in-out property <string> p-client-id; in-out property <string> p-client-secret;
+    in-out property <string> p-incoming; in-out property <string> p-incoming-port; in-out property <string> p-incoming-tls:"TLS"; in-out property <string> p-smtp; in-out property <string> p-smtp-port; in-out property <string> p-smtp-tls:"STARTTLS";
+    in-out property <bool> settings-open; in-out property <string> sync-interval:"5";
+    in-out property <bool> confirming; in-out property <string> confirm-title; in-out property <string> confirm-text;
+    in-out property <bool> suite-welcome; in-out property <bool> suite-open; in-out property <bool> suite-show-welcome:true; in-out property <bool> suite-auto:true; in-out property <bool> suite-checking; in-out property <string> suite-update; in-out property <string> suite-url; in-out property <string> suite-notes; in-out property <string> suite-kind:"bugs"; in-out property <string> suite-title; in-out property <string> suite-message; in-out property <string> suite-email; in-out property <string> suite-feedback-status; in-out property <bool> suite-sending; callback suite-command(string);
+    callback command(string,string);
+    in-out property <bool> search-focus-request;
+    changed dark=>{DadoTheme.dark=root.dark; Palette.color-scheme=root.dark ? ColorScheme.dark : ColorScheme.light;}
+    init=>{DadoTheme.product="mail";DadoTheme.dark=root.dark;Palette.color-scheme=root.dark ? ColorScheme.dark : ColorScheme.light;}
+    forward-focus: app-focus;
+    app-focus:=FocusScope {x:0px;y:0px;width:root.width;height:root.height;
+        KeyBinding {keys:@keys(Control + F);enabled:!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.search-focus-request=!root.search-focus-request;}}
+        KeyBinding {keys:@keys(Meta + F);enabled:!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.search-focus-request=!root.search-focus-request;}}
+        KeyBinding {keys:@keys(Control + N);enabled:root.has-accounts&&!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.command("compose","");}}
+        KeyBinding {keys:@keys(Meta + N);enabled:root.has-accounts&&!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.command("compose","");}}
+        KeyBinding {keys:@keys(Control + S);enabled:root.composer&&!root.busy&&!root.confirming;activated=>{root.command("save-draft","");}}
+        KeyBinding {keys:@keys(Meta + S);enabled:root.composer&&!root.busy&&!root.confirming;activated=>{root.command("save-draft","");}}
+        VerticalLayout {x:0px;y:0px;width:root.width;height:root.height;spacing:0;
+            Rectangle {height:64px;background:DadoTheme.panel;
+                HorizontalLayout {padding-left:17px;padding-right:17px;spacing:12px;
+                    Image {source:@image-url("../../app-icon.svg");width:35px;height:35px;}
+                    Heading {text:"DadoMail";font-size:23px;}
+                    Rectangle {horizontal-stretch:1;}
+                    if root.busy: Muted {text:root.es ? "Sincronizando…" : "Working…";}
+                    if !root.suite-url.is-empty: Button {text:root.es ? "Actualizar app" : "Update app";primary:true;icon:@image-url("icons/download.svg");clicked=>{root.suite-command("open");}}
+                    Button {text:root.es ? "Actualizar" : "Sync";icon:@image-url("icons/refresh.svg");enabled:root.has-accounts&&!root.busy;clicked=>{root.command("sync","");}}
+                    Button {icon:root.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");accessible-label:root.es ? "Cambiar tema" : "Change theme";clicked=>{root.command("theme","");}}
+                    Button {icon:@image-url("icons/settings.svg");accessible-label:root.es ? "Ajustes" : "Settings";clicked=>{root.settings-open=true;}}
+                }
+            }
+            Divider {}
+            HorizontalLayout {spacing:0;vertical-stretch:1;
+                Rectangle {width:root.width<1100px ? 220px : 247px;background:DadoTheme.panel;
+                    VerticalLayout {padding:12px;spacing:9px;
+                        Button {text:root.es ? "Nuevo correo" : "New message";icon:@image-url("icons/edit.svg");primary:true;enabled:root.has-accounts&&!root.composer;clicked=>{root.command("compose","");}}
+                        HorizontalLayout {spacing:4px;
+                            SectionTitle {text:root.es ? "Buzones" : "Mailboxes";horizontal-stretch:1;}
+                            Button {icon:@image-url("icons/plus.svg");accessible-label:root.es ? "Añadir cuenta" : "Add account";compact:true;enabled:!root.busy;clicked=>{root.command("add-account","");}}
+                        }
+                        Rectangle {vertical-stretch:1;clip:true;
+                            HorizontalLayout {spacing:3px;
+                                nav-list:=ListView {vertical-scrollbar-policy:always-off; horizontal-scrollbar-policy:always-off;vertical-stretch:1;
+                                    for entry in root.navigation: NavItem {width:nav-list.visible-width;item:entry;activate=>{root.command("navigate",entry.key);}}
+                                }
+                                ScrollRail {content-size:nav-list.content-height;viewport-size:nav-list.visible-height;position<=>nav-list.content-y;}
+                            }
+                        }
+                        Divider {}
+                        Button {text:root.es ? "Añadir cuenta" : "Add account";icon:@image-url("icons/plus.svg");enabled:!root.busy;clicked=>{root.command("add-account","");}}
+                        if root.account-selected: Button {text:root.es ? "Editar cuenta" : "Edit account";icon:@image-url("icons/person.svg");enabled:!root.busy;clicked=>{root.command("edit-account","");}}
+                        Button {text:root.es ? "Información y soporte" : "About & support";icon:@image-url("icons/info.svg");compact:true;ghost:true;clicked=>{root.suite-command("open");}}
+                        Muted {text:"v"+root.version;}
+                    }
+                }
+                Rectangle {width:1px;background:DadoTheme.line;}
+                Rectangle {width:root.width<1080px ? 300px : 355px;background:DadoTheme.canvas;
+                    VerticalLayout {padding:12px;spacing:8px;
+                        HorizontalLayout {spacing:6px; Heading {text:root.folder-title;overflow:elide;font-size:19px;horizontal-stretch:1;} }
+                        Muted {text:root.folder-detail;overflow:elide;}
+                        search-input:=LineEdit {focus-request:root.search-focus-request; text<=>root.search;placeholder-text:root.es ? "Buscar correo…" : "Search messages…";edited=>{root.command("search","");}}
+                        HorizontalLayout {spacing:5px;
+                            Button {text:root.es ? "Todos" : "All";compact:true;ghost:true;checked:!root.unread-only;horizontal-stretch:1;clicked=>{root.unread-only=false;root.command("search","");}}
+                            Button {text:root.es ? "No leídos" : "Unread";compact:true;ghost:true;checked:root.unread-only;horizontal-stretch:1;clicked=>{root.unread-only=true;root.command("search","");}}
+                        }
+                        Divider {}
+                        Rectangle {vertical-stretch:1;clip:true;
+                            HorizontalLayout {spacing:3px;
+                                message-list:=ListView {vertical-scrollbar-policy:always-off;horizontal-scrollbar-policy:always-off;vertical-stretch:1;
+                                    for item in root.messages: MessageItem {width:message-list.visible-width;item:item;selected:root.selected-id==item.key;activate=>{root.command("open-message",item.key);}}
+                                }
+                                ScrollRail {content-size:message-list.content-height;viewport-size:message-list.visible-height;position<=>message-list.content-y;}
+                            }
+                            if root.messages.length==0: VerticalLayout {alignment:center;spacing:10px;
+                                HorizontalLayout {alignment:center;Image {source:@image-url("icons/inbox.svg");width:40px;height:40px;colorize:DadoTheme.muted;}}
+                                Muted {text:root.search.is-empty ? (root.es ? "No hay mensajes" : "No messages") : (root.es ? "No hay coincidencias" : "No matches");horizontal-alignment:center;}
+                            }
+                        }
+                        if root.more: Button {text:root.es ? "Cargar más" : "Load more";icon:@image-url("icons/chevron-down.svg");compact:true;enabled:!root.busy;clicked=>{root.command("more","");}}
+                    }
+                }
+                Rectangle {width:1px;background:DadoTheme.line;}
+                Rectangle {horizontal-stretch:1;background:DadoTheme.panel;
+                    if !root.message-selected: VerticalLayout {alignment:center;spacing:12px;padding:24px;
+                        HorizontalLayout {alignment:center;Rectangle {width:76px;height:76px;border-radius:23px;background:DadoTheme.selected;Image {source:@image-url("icons/mail.svg");width:37px;height:37px;x:19.5px;y:19.5px;colorize:DadoTheme.accent;}}}
+                        Heading {text:root.has-accounts ? (root.es ? "Selecciona un correo" : "Choose a message") : (root.es ? "Tu correo, en un solo lugar" : "All your mail in one place");horizontal-alignment:center;wrap:word-wrap;}
+                        Muted {text:root.has-accounts ? (root.es ? "Abre un mensaje para leerlo o responder." : "Open a message to read or reply.") : (root.es ? "Conecta Gmail, Outlook o tu servidor de correo." : "Connect Gmail, Outlook or your mail server.");horizontal-alignment:center;wrap:word-wrap;}
+                        if !root.has-accounts: HorizontalLayout {alignment:center; Button {text:root.es ? "Conectar cuenta" : "Connect account";primary:true;icon:@image-url("icons/plus.svg");clicked=>{root.command("add-account","");}}}
+                    }
+                    if root.message-selected: VerticalLayout {padding:20px;spacing:12px;
+                        HorizontalLayout {spacing:5px;
+                            Button {icon:@image-url("icons/reply.svg");text:root.width>1170px ? (root.es ? "Responder" : "Reply") : "";accessible-label:root.es ? "Responder" : "Reply";compact:true;clicked=>{root.command("reply","");}}
+                            Button {icon:@image-url("icons/forward.svg");accessible-label:root.es ? "Reenviar" : "Forward";compact:true;clicked=>{root.command("forward","");}}
+                            Button {icon:root.message-unread ? @image-url("icons/mail-open.svg") : @image-url("icons/mail.svg");accessible-label:root.es ? "Leído / no leído" : "Read / unread";compact:true;enabled:!root.busy;clicked=>{root.command("read-flag","");}}
+                            Rectangle {horizontal-stretch:1;}
+                            Button {icon:@image-url("icons/download.svg");accessible-label:root.es ? "Guardar correo EML" : "Save EML";compact:true;clicked=>{root.command("save-eml","");}}
+                            Button {icon:@image-url("icons/star.svg");checked:root.message-starred;accessible-label:root.es ? "Destacar" : "Star";compact:true;enabled:!root.busy;clicked=>{root.command("star","");}}
+                            Button {icon:@image-url("icons/archive.svg");accessible-label:root.es ? "Archivar" : "Archive";compact:true;enabled:root.message-archivable&&!root.busy;clicked=>{root.command("archive","");}}
+                            Button {icon:@image-url("icons/trash.svg");accessible-label:root.es ? "Mover a papelera" : "Move to trash";compact:true;danger:true;enabled:root.message-trashable&&!root.busy;clicked=>{root.command("trash","");}}
+                        }
+                        Divider {}
+                        Text {text:root.read-subject;font-size:23px;font-weight:650;color:DadoTheme.text;wrap:word-wrap;}
+                        HorizontalLayout {spacing:10px;
+                            Rectangle {width:42px;height:42px;border-radius:13px;background:DadoTheme.selected;Text {text:root.read-initials;font-size:15px;font-weight:650;color:DadoTheme.accent;horizontal-alignment:center;vertical-alignment:center;}}
+                            VerticalLayout {spacing:3px;horizontal-stretch:1;
+                                Text {text:root.read-from;font-size:13px;font-weight:650;color:DadoTheme.text;overflow:elide;}
+                                Muted {text:(root.es ? "Para: " : "To: ")+root.read-to;overflow:elide;}
+                                Muted {text:root.read-account;overflow:elide;}
+                            }
+                            Muted {text:root.read-date;horizontal-alignment:right;}
+                        }
+                        if root.message-movable: HorizontalLayout {spacing:6px;
+                            ComboBox {model:root.destinations;current-index<=>root.move-index;horizontal-stretch:1;enabled:!root.busy;}
+                            Button {text:root.es ? "Mover" : "Move";icon:@image-url("icons/folder.svg");compact:true;enabled:root.move-index>=0&&!root.busy;clicked=>{root.command("move",""+root.move-index);}}
+                        }
+                        Divider {}
+                        TextEdit {text:root.read-body;read-only:true;vertical-stretch:1;wrap:word-wrap;font-size:13px;}
+                        if root.read-attachments.length>0: VerticalLayout {spacing:5px;
+                            SectionTitle {text:(root.es ? "Adjuntos (" : "Attachments (")+root.read-attachments.length+")";}
+                            ListView {preferred-height:min(132px,root.read-attachments.length*41px);vertical-stretch:0;
+                                for a in root.read-attachments: Rectangle {height:40px;background:DadoTheme.canvas;border-radius:6px;HorizontalLayout {padding:4px;spacing:6px;
+                                    Image {source:@image-url("icons/paperclip.svg");width:16px;height:16px;colorize:DadoTheme.muted;}
+                                    Text {text:a.label;horizontal-stretch:1;overflow:elide;color:DadoTheme.text;vertical-alignment:center;font-size:12px;}
+                                    Muted {text:a.detail;}
+                                    Button {icon:@image-url("icons/download.svg");compact:true;accessible-label:root.es ? "Guardar adjunto" : "Save attachment";clicked=>{root.command("save-attachment",""+a.index);}}
+                                }}
+                            }
+                        }
+                        Muted {text:root.es ? "Vista de texto segura · No se descargan imágenes externas" : "Safe text view · Remote images are not downloaded";font-size:10px;}
+                    }
+                }
+            }
+            Rectangle {height:30px;background:DadoTheme.panel;HorizontalLayout {padding-left:14px;padding-right:14px; Muted {text:root.status;overflow:elide;horizontal-stretch:1;} if root.busy: Muted {text:root.es ? "Trabajando…" : "Working…";} }}
+        }
+        if root.composer: Rectangle {background:#0009;TouchArea {}
+            VerticalLayout {alignment:center;HorizontalLayout {alignment:center;
+                Rectangle {width:min(790px,root.width - 58px);height:min(740px,root.height - 48px);background:DadoTheme.panel;border-radius:17px;border-width:1px;border-color:DadoTheme.line;
+                    VerticalLayout {padding:20px;spacing:9px;
+                        HorizontalLayout {Heading {text:root.es ? "Nuevo mensaje" : "New message";font-size:22px;horizontal-stretch:1;} Button {icon:@image-url("icons/close.svg");compact:true;enabled:!root.compose-sending;accessible-label:root.es ? "Cerrar y guardar borrador" : "Close and save draft";clicked=>{root.command("save-draft","");}}}
+                        HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Desde" : "From";width:64px;} ComboBox {model:root.account-options;current-index<=>root.compose-account;enabled:!root.compose-sending;}}
+                        HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Para" : "To";width:64px;} LineEdit {text<=>root.compose-to;placeholder-text:"name@example.com";enabled:!root.compose-sending;}}
+                        HorizontalLayout {spacing:7px;FieldLabel {text:"CC";width:64px;} LineEdit {text<=>root.compose-cc;enabled:!root.compose-sending;}}
+                        HorizontalLayout {spacing:7px;FieldLabel {text:"BCC";width:64px;} LineEdit {text<=>root.compose-bcc;enabled:!root.compose-sending;}}
+                        HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Asunto" : "Subject";width:64px;} LineEdit {text<=>root.compose-subject;enabled:!root.compose-sending;}}
+                        TextEdit {text<=>root.compose-body;vertical-stretch:1;min-height:110px;enabled:!root.compose-sending;}
+                        if root.compose-files.length>0: ListView {preferred-height:min(100px,root.compose-files.length*34px);vertical-stretch:0;
+                            for a in root.compose-files: HorizontalLayout {height:33px;spacing:6px;Image {source:@image-url("icons/paperclip.svg");width:14px;height:14px;colorize:DadoTheme.muted;}Text {text:a.label;color:DadoTheme.text;overflow:elide;horizontal-stretch:1;vertical-alignment:center;font-size:12px;}Muted {text:a.detail;}Button {icon:@image-url("icons/close.svg");compact:true;enabled:!root.compose-sending;clicked=>{root.command("remove-file",""+a.index);}}}
+                        }
+                        Muted {text:root.status;overflow:elide;}
+                        Divider {}
+                        HorizontalLayout {spacing:7px;
+                            Button {icon:@image-url("icons/paperclip.svg");text:root.es ? "Adjuntar" : "Attach";enabled:!root.compose-sending;clicked=>{root.command("attach","");}}
+                            Button {icon:@image-url("icons/trash.svg");compact:true;danger:true;accessible-label:root.es ? "Descartar borrador" : "Discard draft";enabled:!root.compose-sending;clicked=>{root.command("discard-draft","");}}
+                            Rectangle {horizontal-stretch:1;}
+                            Button {text:root.es ? "Guardar borrador" : "Save draft";enabled:!root.compose-sending;clicked=>{root.command("save-draft","");}}
+                            Button {text:root.es ? "Enviar" : "Send";icon:@image-url("icons/send.svg");primary:true;enabled:!root.busy&&!root.compose-sending&&root.compose-account>=0&&(!root.compose-to.is-empty||!root.compose-cc.is-empty||!root.compose-bcc.is-empty);clicked=>{root.command("send","");}}
+                        }
+                    }
+                }
+            }}
+        }
+        if root.account-form: Rectangle {background:#0009;TouchArea{}
+            VerticalLayout {alignment:center;HorizontalLayout {alignment:center;Rectangle {width:min(660px,root.width - 46px);height:min(745px,root.height - 40px);background:DadoTheme.panel;border-radius:16px;
+                VerticalLayout {padding:18px;spacing:8px;
+                    HorizontalLayout {Heading {text:root.editing-account ? (root.es ? "Editar cuenta" : "Edit account") : (root.es ? "Añadir cuenta" : "Add account");horizontal-stretch:1;}Button {icon:@image-url("icons/close.svg");compact:true;enabled:!root.busy;clicked=>{root.command("cancel-account","");}}}
+                    Divider {}
+                    ScrollView {vertical-stretch:1;VerticalLayout {padding:5px;spacing:8px;
+                        FieldLabel {text:root.es ? "Proveedor" : "Provider";}
+                        HorizontalLayout {spacing:8px;
+                            ComboBox {model:["Gmail","Outlook","Microsoft 365","Yahoo","iCloud","Manual"];current-value<=>root.p-provider;enabled:!root.busy&&!root.editing-account;selected=>{root.command("preset","");}}
+                            ComboBox {model:["IMAP","POP3"];current-value<=>root.p-protocol;enabled:!root.busy&&!root.editing-account;selected=>{root.command("preset","");}}
+                        }
+                        FieldLabel {text:root.es ? "Nombre de la cuenta / Remitente" : "Account / Sender name";}
+                        LineEdit {text<=>root.p-name;placeholder-text:root.es ? "Personal, trabajo…" : "Personal, work…";enabled:!root.busy;}
+                        FieldLabel {text:root.es ? "Dirección de correo" : "Email address";}
+                        LineEdit {text<=>root.p-email;placeholder-text:"name@example.com";enabled:!root.busy&&!root.editing-account;}
+                        FieldLabel {text:root.es ? "Usuario (si es distinto del correo)" : "Username (if different from email)";}
+                        LineEdit {text<=>root.p-user;enabled:!root.busy&&!root.editing-account;}
+                        FieldLabel {text:root.es ? "Autenticación" : "Authentication";}
+                        ComboBox {model:["OAuth","Password"];current-value<=>root.p-auth;enabled:!root.busy&&!root.editing-account;}
+                        if root.p-auth=="OAuth": VerticalLayout {spacing:6px;
+                            Muted {text:root.es ? "Se abrirá el navegador para autorizar el acceso. Necesitas un cliente OAuth registrado en tu proveedor." : "The browser will open to authorize access. You need a registered OAuth client.";}
+                            FieldLabel {text:"OAuth client ID";} LineEdit {text<=>root.p-client-id;enabled:!root.busy;}
+                            if root.p-provider=="Gmail": FieldLabel {text:"OAuth client secret (Google Desktop)";}
+                            if root.p-provider=="Gmail": LineEdit {text<=>root.p-client-secret;input-type:password;enabled:!root.busy;}
+                        }
+                        if root.p-auth=="Password": FieldLabel {text:root.es ? "Contraseña de aplicación o SMTP/IMAP" : "App or SMTP/IMAP password";}
+                        if root.p-auth=="Password": LineEdit {text<=>root.p-password;input-type:password;enabled:!root.busy;}
+                        Divider {}
+                        FieldLabel {text:root.es ? "Correo entrante" : "Incoming mail";}
+                        HorizontalLayout {spacing:6px;
+                            LineEdit {text<=>root.p-incoming;placeholder-text:"imap.example.com";enabled:!root.busy&&!root.editing-account&&root.p-auth!="OAuth";}
+                            LineEdit {text<=>root.p-incoming-port;placeholder-text:"993";width:74px;enabled:!root.busy&&!root.editing-account&&root.p-auth!="OAuth";}
+                            ComboBox {model:["TLS","STARTTLS"];current-value<=>root.p-incoming-tls;width:125px;enabled:!root.busy&&!root.editing-account&&root.p-auth!="OAuth";}
+                        }
+                        FieldLabel {text:root.es ? "Correo saliente (SMTP)" : "Outgoing mail (SMTP)";}
+                        HorizontalLayout {spacing:6px;
+                            LineEdit {text<=>root.p-smtp;placeholder-text:"smtp.example.com";enabled:!root.busy&&!root.editing-account&&root.p-auth!="OAuth";}
+                            LineEdit {text<=>root.p-smtp-port;placeholder-text:"587";width:74px;enabled:!root.busy&&!root.editing-account&&root.p-auth!="OAuth";}
+                            ComboBox {model:["TLS","STARTTLS"];current-value<=>root.p-smtp-tls;width:125px;enabled:!root.busy&&!root.editing-account&&root.p-auth!="OAuth";}
+                        }
+                        Muted {text:root.es ? "Las contraseñas y los tokens se guardan en el llavero del sistema. POP3 conserva los mensajes en el servidor." : "Passwords and tokens stay in the system keychain. POP3 leaves mail on the server.";}
+                    }}
+                    Muted {text:root.status;wrap:word-wrap;}
+                    HorizontalLayout {spacing:8px;
+                        if root.editing-account: Button {text:root.es ? "Quitar cuenta" : "Remove account";danger:true;icon:@image-url("icons/trash.svg");enabled:!root.busy;clicked=>{root.command("delete-account","");}}
+                        Rectangle {horizontal-stretch:1;}
+                        Button {text:root.es ? "Cancelar" : "Cancel";enabled:!root.busy;clicked=>{root.command("cancel-account","");}}
+                        Button {text:root.busy ? (root.es ? "Conectando…" : "Connecting…") : (root.es ? "Conectar cuenta" : "Connect account");primary:true;icon:@image-url("icons/plug.svg");enabled:!root.busy&&!root.p-email.is-empty&&!root.p-name.is-empty;clicked=>{root.command("save-account","");}}
+                    }
+                }
+            }}}
+        }
+        if root.settings-open: Rectangle {background:#0009;TouchArea{}
+            VerticalLayout {alignment:center;HorizontalLayout {alignment:center;Rectangle {width:460px;height:345px;background:DadoTheme.panel;border-radius:16px;VerticalLayout {padding:20px;spacing:12px;
+                HorizontalLayout {Heading {text:root.es ? "Ajustes" : "Settings";horizontal-stretch:1;}Button {icon:@image-url("icons/close.svg");compact:true;clicked=>{root.settings-open=false;}}}
+                CheckBox {text:root.es ? "Modo oscuro" : "Dark mode";checked:root.dark;toggled=>{root.command("theme","");}}
+                Button {text:root.es ? "English" : "Español";icon:@image-url("icons/globe.svg");clicked=>{root.command("language","");}}
+                FieldLabel {text:root.es ? "Sincronización automática (minutos; 0 = manual)" : "Automatic sync (minutes; 0 = manual)";}
+                ComboBox {model:["0","5","15","30","60"];current-value<=>root.sync-interval;selected=>{root.command("settings","");}}
+                Divider {}
+                Muted {text:root.es ? "Los mensajes descargados y borradores se guardan localmente. El correo se muestra como texto sin cargar recursos externos." : "Downloaded mail and drafts are cached locally. Mail is displayed as text without loading external resources.";}
+                Button {text:root.es ? "Información y actualizaciones" : "About & updates";icon:@image-url("icons/info.svg");clicked=>{root.settings-open=false;root.suite-command("open");}}
+            }}}}
+        }
+        if root.confirming: Rectangle {background:#0009;TouchArea{}
+            VerticalLayout {alignment:center;HorizontalLayout {alignment:center;Rectangle {width:min(480px,root.width - 36px);height:205px;background:DadoTheme.panel;border-radius:15px;VerticalLayout {padding:20px;spacing:10px;
+                Heading {text:root.confirm-title;}
+                Muted {text:root.confirm-text;vertical-stretch:1;}
+                HorizontalLayout {spacing:8px;Button {text:root.es ? "Cancelar" : "Cancel";clicked=>{root.command("cancel-confirm","");}}Button {text:root.es ? "Confirmar" : "Confirm";primary:true;clicked=>{root.command("confirm","");}}}
+            }}}}
+        }
+        if root.suite-welcome||root.suite-open: SuiteOverlay {
+            app-name:"DadoMail";app-logo:@image-url("../../app-icon.svg");version:root.version;es:root.es;welcome:root.suite-welcome;show-welcome<=>root.suite-show-welcome;auto-check<=>root.suite-auto;checking:root.suite-checking;update-text:root.suite-update;update-url:root.suite-url;release-notes:root.suite-notes;kind<=>root.suite-kind;subject<=>root.suite-title;message<=>root.suite-message;email<=>root.suite-email;feedback-status:root.suite-feedback-status;sending:root.suite-sending;command(action)=>{root.suite-command(action);}
+        }
+    }
+}

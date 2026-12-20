@@ -1,0 +1,9 @@
+native/target/
+artifacts/
+stage/
+store-package/
+.env
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

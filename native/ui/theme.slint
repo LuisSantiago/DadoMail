@@ -1,0 +1,335 @@
+// DadoPass's established palette, shared by every native screen.
+import { LineEdit as PlatformLineEdit, TextEdit as PlatformTextEdit } from "std-widgets.slint";
+
+export global DadoTheme {
+    in property <bool> dark: true;
+    in property <string> product: "pass";
+    out property <color> canvas: self.product == "mail" ? (self.dark ? #161321 : #f7f5fb) : self.product == "notes" ? (self.dark ? #101620 : #f4f6fa) : self.product == "database" ? (self.dark ? #1b1412 : #faf6f4) : (self.dark ? #101713 : #f5f7f6);
+    out property <color> panel: self.product == "mail" ? (self.dark ? #211d30 : #ffffff) : self.product == "notes" ? (self.dark ? #17212e : #ffffff) : self.product == "database" ? (self.dark ? #241c19 : #ffffff) : (self.dark ? #18211c : #ffffff);
+    out property <color> text: self.product == "mail" ? (self.dark ? #eeeaf7 : #292338) : self.product == "notes" ? (self.dark ? #e7edf7 : #17243a) : self.product == "database" ? (self.dark ? #f7e9e3 : #29201c) : (self.dark ? #e5eee8 : #17251e);
+    out property <color> muted: self.product == "mail" ? (self.dark ? #afa5c3 : #716782) : self.product == "notes" ? (self.dark ? #9cacc2 : #657489) : self.product == "database" ? (self.dark ? #bfa9a0 : #77665e) : (self.dark ? #9aafa0 : #66766d);
+    out property <color> line: self.product == "mail" ? (self.dark ? #383149 : #e6e0ef) : self.product == "notes" ? (self.dark ? #2b3a51 : #dae2ee) : self.product == "database" ? (self.dark ? #45322c : #e9dcd5) : (self.dark ? #2c3b31 : #dce5df);
+    out property <color> accent: self.product == "mail" ? (self.dark ? #b7a0ff : #7048c8) : self.product == "notes" ? (self.dark ? #80afff : #2563eb) : self.product == "database" ? (self.dark ? #ff9c79 : #c6381b) : (self.dark ? #49c582 : #16834d);
+    out property <color> action: self.product == "mail" ? #7048c8 : self.product == "notes" ? (self.dark ? #2563eb : #2563eb) : self.product == "database" ? (self.dark ? #c6381b : #c6381b) : (self.dark ? #16834d : #16834d);
+    out property <color> action-hover: self.product == "mail" ? #6138b6 : self.product == "notes" ? #1d4ed8 : self.product == "database" ? #ad2f17 : #117342;
+    out property <color> action-pressed: self.product == "mail" ? #51309b : self.product == "notes" ? #1e40af : self.product == "database" ? #8e2815 : #0e6438;
+    out property <color> selected: self.product == "mail" ? (self.dark ? #40305e : #ede5fa) : self.product == "notes" ? (self.dark ? #233e66 : #e1eaff) : self.product == "database" ? (self.dark ? #573027 : #ffe6dd) : (self.dark ? #254633 : #e0f3e7);
+    out property <color> hover: self.product == "mail" ? (self.dark ? #2e263f : #f3effa) : self.product == "notes" ? (self.dark ? #213049 : #edf3ff) : self.product == "database" ? (self.dark ? #3a2a25 : #fff1eb) : (self.dark ? #213329 : #ecf4ee);
+    out property <color> pressed: self.product == "mail" ? (self.dark ? #473564 : #e4d7f8) : self.product == "notes" ? (self.dark ? #2c496f : #d3e2ff) : self.product == "database" ? (self.dark ? #62372c : #ffd8c9) : (self.dark ? #2d5140 : #d2eadb);
+    out property <color> danger: self.dark ? #ffc0bc : #b52e28;
+    out property <color> danger-bg: self.dark ? #402728 : #fff0ef;
+    out property <color> disabled: self.product == "mail" ? (self.dark ? #736986 : #b2a7c3) : self.product == "notes" ? (self.dark ? #64758c : #a0aabb) : self.product == "database" ? (self.dark ? #806d66 : #b4a49d) : (self.dark ? #627368 : #9aa8a0);
+}
+
+export component Heading inherits Text {
+    font-size: 20px;
+    font-weight: 650;
+    color: DadoTheme.text;
+    vertical-alignment: center;
+}
+export component Muted inherits Text {
+    font-size: 12px;
+    color: DadoTheme.muted;
+    wrap: word-wrap;
+    vertical-alignment: center;
+}
+export component FieldLabel inherits Text {
+    font-size: 12px;
+    font-weight: 600;
+    color: DadoTheme.muted;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+export component SectionTitle inherits Text {
+    font-size: 14px;
+    font-weight: 650;
+    color: DadoTheme.text;
+    vertical-alignment: center;
+}
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: DadoTheme.line;
+}
+export component LineEdit inherits PlatformLineEdit {
+    in property <bool> focus-request;
+    changed focus-request => { if self.enabled { self.focus(); } }
+    min-height: 39px;
+    font-size: 13px;
+}
+export component TextEdit inherits PlatformTextEdit {
+    font-size: 13px;
+}
+
+// One control for primary, secondary, quiet navigation and destructive actions.
+// Uses Slint's native focus, pointer events and accessibility, not a webview.
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    in property <bool> primary;
+    in property <bool> ghost;
+    in property <bool> danger;
+    in property <bool> leading;
+    in property <bool> checkable;
+    in-out property <bool> checked;
+    in property <bool> compact;
+    callback clicked();
+    private property <color> fg: !root.enabled ? DadoTheme.disabled :
+        root.primary ? #ffffff :
+        root.danger ? DadoTheme.danger :
+        root.checked ? DadoTheme.accent : DadoTheme.text;
+    min-width: max(34px, body.min-width);
+    preferred-width: max(34px, body.preferred-width);
+    min-height: root.compact ? 32px : 38px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: focus.has-focus && root.enabled ? DadoTheme.accent :
+        root.primary || root.ghost || root.checked ? transparent : DadoTheme.line;
+    background: !root.enabled ? (root.primary ? DadoTheme.hover : transparent) :
+        root.primary ? (pointer.pressed ? DadoTheme.action-pressed : pointer.has-hover ? DadoTheme.action-hover : DadoTheme.action) :
+        root.danger && (pointer.has-hover || pointer.pressed) ? DadoTheme.danger-bg :
+        root.checked ? (pointer.pressed ? DadoTheme.pressed : DadoTheme.selected) :
+        pointer.pressed ? DadoTheme.pressed :
+        pointer.has-hover ? DadoTheme.hover :
+        root.ghost ? transparent : DadoTheme.panel;
+    // Immediate theme and interaction colors: never repaint an animation continuously.
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => { if root.enabled { pointer.clicked(); } }
+
+    body := HorizontalLayout {
+        padding-left: root.compact ? 9px : 12px;
+        padding-right: root.compact ? 9px : 12px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        spacing: 8px;
+        alignment: root.leading ? start : center;
+        if root.icon.width > 0: Rectangle {
+            width: 16px;
+            Image {
+                source: root.icon;
+                colorize: root.fg;
+                width: 16px;
+                height: 16px;
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                accessible-role: none;
+            }
+        }
+        if !root.text.is-empty: Text {
+            text: root.text;
+            color: root.fg;
+            font-size: root.compact ? 12px : 13px;
+            font-weight: root.primary || root.checked ? 600 : 500;
+            vertical-alignment: center;
+            horizontal-alignment: root.leading ? left : center;
+            min-width: root.leading ? 0px : self.preferred-width;
+            overflow: root.leading ? TextOverflow.elide : TextOverflow.clip;
+            accessible-role: none;
+        }
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+    focus := FocusScope {
+        width: 0px;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return {
+                pointer.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+export component SideButton inherits Button {
+    horizontal-stretch: 1;
+    ghost: true;
+    leading: true;
+    min-height: root.compact ? 32px : 38px;
+    checkable: true;
+    if root.checked: Rectangle {
+        x: 0px;
+        width: 3px;
+        y: 7px;
+        height: parent.height - 14px;
+        border-radius: 2px;
+        background: DadoTheme.accent;
+    }
+}
+
+export component CheckBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    callback toggled();
+    min-width: checkbox-content.min-width;
+    min-height: 28px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    forward-focus: control-focus;
+    accessible-role: checkbox;
+    accessible-enabled: root.enabled;
+    accessible-label: root.text;
+    accessible-checked: root.checked;
+    accessible-action-default => { if root.enabled { checkbox-touch.clicked(); } }
+
+    checkbox-content := HorizontalLayout {
+        spacing: 7px;
+        Rectangle {
+            width: 18px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 18px; height: 18px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: control-focus.has-focus ? DadoTheme.accent : root.checked ? DadoTheme.action : DadoTheme.line;
+                background: root.checked ? DadoTheme.action : checkbox-touch.has-hover ? DadoTheme.hover : DadoTheme.panel;
+                opacity: root.enabled ? 1 : 0.45;
+                if root.checked: Image {
+                    source: @image-url("icons/check.svg");
+                    width: 13px; height: 13px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    colorize: white;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.enabled ? DadoTheme.text : DadoTheme.disabled;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+    checkbox-touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.checked = !root.checked; root.toggled(); }
+    }
+    control-focus := FocusScope {
+        width: 0px;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Space { checkbox-touch.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+// Read-only values are intentionally text rather than disabled-looking inputs;
+// explicit Copy actions still use the vault's existing secure clipboard path.
+export component ValueText inherits Text {
+    color: DadoTheme.text;
+    font-size: 14px;
+    wrap: word-wrap;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+}
+
+export component EntryIcon inherits Rectangle {
+    in property <string> kind: "login";
+    background: DadoTheme.selected;
+    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    Image {
+        source: root.kind == "card" ? @image-url("icons/card.svg") :
+            root.kind == "note" || root.kind == "document" ? @image-url("icons/note.svg") :
+            root.kind == "identity" ? @image-url("icons/person.svg") :
+            root.kind == "database" ? @image-url("icons/database.svg") :
+            root.kind == "wifi" ? @image-url("icons/wifi.svg") :
+            root.kind == "ssh" ? @image-url("icons/terminal.svg") :
+            root.kind == "api" ? @image-url("icons/code.svg") :
+            root.kind == "passkey_reference" ? @image-url("icons/fingerprint.svg") :
+            @image-url("icons/key.svg");
+        width: parent.width * 0.48;
+        height: self.width;
+        x: (parent.width - self.width)/2;
+        y: (parent.height - self.height)/2;
+        colorize: DadoTheme.accent;
+    }
+}
+
+// A visible, rounded scroll rail, independent of the platform widget theme.
+// The list remains virtualized; only its scroll position is bound here.
+export component ScrollRail inherits Rectangle {
+    in property <length> content-size;
+    in property <length> viewport-size;
+    in-out property <length> position;
+    private property <length> overflow-size: max(0px, root.content-size - root.viewport-size);
+    private property <length> thumb-size: min(max(0px, root.height - 4px), max(28px, (root.height - 4px) * root.viewport-size / max(1px, root.content-size)));
+    private property <length> travel: max(1px, root.height - 4px - root.thumb-size);
+    width: 10px; border-radius: 5px;
+    background: root.overflow-size > 0px ? DadoTheme.hover : transparent;
+    if root.overflow-size > 0px: Rectangle {
+        width: area.pressed || area.has-hover ? 8px : 6px;
+        height: root.thumb-size;
+        x: (parent.width - self.width) / 2;
+        y: 2px + root.travel * clamp(-root.position / max(1px, root.overflow-size), 0, 1);
+        border-radius: 4px;
+        background: area.pressed ? DadoTheme.accent : area.has-hover ? DadoTheme.muted : DadoTheme.disabled;
+    }
+    area := TouchArea {
+        enabled: root.overflow-size > 0px;
+        private property <length> grab;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                self.grab = self.mouse-y - 2px - root.travel * clamp(-root.position / max(1px, root.overflow-size), 0, 1);
+                if self.grab < 0px || self.grab > root.thumb-size {
+                    self.grab = root.thumb-size / 2;
+                    root.position = -root.overflow-size * clamp((self.mouse-y - 2px - self.grab) / root.travel, 0, 1);
+                }
+            }
+        }
+        moved => {
+            if self.pressed { root.position = -root.overflow-size * clamp((self.mouse-y - 2px - self.grab) / root.travel, 0, 1); }
+        }
+        scroll-event(event) => {
+            root.position = clamp(root.position + event.delta-y, -root.overflow-size, 0px);
+            return accept;
+        }
+    }
+}
+
+export component FolderButton inherits Rectangle {
+    in property <string> text;
+    in property <string> count;
+    in property <bool> checked;
+    callback clicked();
+    height: 40px;
+    horizontal-stretch: 1;
+    accessible-role: button;
+    accessible-label: root.text + " " + root.count;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Rectangle {
+        x: 1px; y: 2px; width: parent.width - 2px; height: parent.height - 4px;
+        border-width: root.checked || focus.has-focus ? 1px : 0px;
+        border-color: focus.has-focus ? DadoTheme.accent : DadoTheme.line;
+        border-radius: 8px;
+        background: root.checked ? DadoTheme.selected : area.has-hover ? DadoTheme.hover : transparent;
+        HorizontalLayout { padding: 6px; spacing: 7px;
+            Rectangle { width: 26px; height: 26px; border-radius: 6px; background: root.checked ? DadoTheme.action : DadoTheme.hover;
+                Image { source: root.checked ? @image-url("icons/folder-open.svg") : @image-url("icons/folder.svg"); width: 16px; height: 16px; colorize: root.checked ? white : DadoTheme.accent; }
+            }
+            Text { text: root.text; color: DadoTheme.text; font-size: 13px; font-weight: root.checked ? 600 : 500; vertical-alignment: center; overflow: elide; horizontal-stretch:1; min-width:0px; }
+            if !root.count.is-empty: Rectangle { width:25px; height:21px; border-radius:6px; background:root.checked ? DadoTheme.panel : DadoTheme.canvas; Text { text: root.count; color: DadoTheme.muted; font-size: 11px; vertical-alignment: center; horizontal-alignment:center; overflow:elide; } }
+        }
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    focus := FocusScope { width:0px; key-pressed(event) => { if event.text == Key.Return || event.text == Key.Space { root.clicked(); return accept; } return reject; } }
+}
