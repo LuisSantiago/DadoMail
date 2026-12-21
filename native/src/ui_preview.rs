@@ -212,6 +212,18 @@ fn renders_mail_workspace_and_search() {
     ui.set_compose_body(
         "Hola Lucía,\n\n¡Perfecto! Lo reviso esta tarde y te comento.\n\nGracias.".into(),
     );
+    editor::attach(&ui);
+    editor::load(&ui, &ui.get_compose_body(), &vec![]);
+    ui.invoke_format_block(6);
+    let draft = draft_from_ui(&ui, &s).unwrap();
+    assert_eq!(draft.body, ui.get_compose_body().as_str());
+    assert_eq!(draft.writing, vec![(draft.body.len(), 0, false, true)]);
+    s.store.draft(&draft).unwrap();
+    let saved = s.store.drafts(&draft.account).unwrap().into_iter()
+        .find(|d| d.id == draft.id).unwrap();
+    assert_eq!(saved.writing, draft.writing);
+    show_draft(&ui, &mut s, saved).unwrap();
+    assert_eq!(editor::read(&ui), (draft.body, draft.writing));
     render(&w, "mail-compose", 1320, 820);
     ui.set_composer(false);
     edit_account(&ui, &mut s, None);

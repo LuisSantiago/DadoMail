@@ -209,7 +209,7 @@ export component AppWindow inherits Window {
                         HorizontalLayout {spacing:7px;FieldLabel {text:"CC";width:64px;} LineEdit {text<=>root.compose-cc;enabled:!root.compose-sending;}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:"BCC";width:64px;} LineEdit {text<=>root.compose-bcc;enabled:!root.compose-sending;}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Asunto" : "Subject";width:64px;} LineEdit {text<=>root.compose-subject;enabled:!root.compose-sending;}}
-                        Writer { blocks:root.writing; active <=> root.active-block; es:root.es; apply(op) => { root.format-block(op); } locked:root.compose-sending; }
+                        Writer { blocks <=> root.writing; active <=> root.active-block; es:root.es; apply(op) => { root.format-block(op); } locked:root.compose-sending; }
                         if root.compose-files.length>0: ListView {preferred-height:min(root.height<710px ? 36px : 100px,root.compose-files.length*34px);vertical-stretch:0;
                             for a in root.compose-files: HorizontalLayout {height:33px;spacing:6px;Image {source:@image-url("icons/paperclip.svg");width:14px;height:14px;colorize:DadoTheme.muted;}Text {text:a.label;color:DadoTheme.text;overflow:elide;horizontal-stretch:1;vertical-alignment:center;font-size:12px;}Muted {text:a.detail;}Button {icon:@image-url("icons/close.svg");compact:true;enabled:!root.compose-sending;clicked=>{root.command("remove-file",""+a.index);}}}
                         }

@@ -42,6 +42,8 @@ El servicio debe permitir el protocolo elegido y el envío SMTP autenticado. La 
 
 ## Privacidad y rendimiento
 
+El editor aplica títulos, citas, listas, negrita y cursiva al bloque activo. Pulsa **+** para añadir otro bloque, **¶** para quitar el formato y **−** para borrar un bloque vacío. Intro añade una línea dentro del mismo bloque. Los borradores conservan los estilos. Al enviar un mensaje con formato se incluyen versiones de texto plano y HTML, también cuando hay adjuntos.
+
 Las contraseñas y tokens se guardan en el llavero del sistema. Si el llavero no está disponible, la app no guarda las credenciales en texto plano. La caché SQLite y los borradores permanecen en el equipo, **no están cifrados por DadoMail**: usa el cifrado de disco de tu sistema si necesitas protegerlos.
 
 Se descargan cabeceras en lotes de 80 y el contenido completo bajo demanda. Los mensajes HTML se convierten en texto sin cargar imágenes externas, scripts ni píxeles de seguimiento. No se descargan todas las carpetas o cuerpos automáticamente. El límite de recepción es de 20 MiB y el de adjuntos salientes, 12 MiB en total.
