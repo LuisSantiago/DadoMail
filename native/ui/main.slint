@@ -81,8 +81,8 @@ export component AppWindow inherits Window {
     init=>{DadoTheme.product="mail";DadoTheme.dark=root.dark;Palette.color-scheme=root.dark ? ColorScheme.dark : ColorScheme.light;}
     forward-focus: app-focus;
     app-focus:=FocusScope {x:0px;y:0px;width:root.width;height:root.height;
-        KeyBinding {keys:@keys(Control + F);enabled:!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.search-focus-request=!root.search-focus-request;}}
-        KeyBinding {keys:@keys(Meta + F);enabled:!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.search-focus-request=!root.search-focus-request;}}
+        KeyBinding {keys:@keys(Control + F);enabled:!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{if !root.wide-layout {root.switch-organizer=false;} root.search-focus-request=!root.search-focus-request;}}
+        KeyBinding {keys:@keys(Meta + F);enabled:!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{if !root.wide-layout {root.switch-organizer=false;} root.search-focus-request=!root.search-focus-request;}}
         KeyBinding {keys:@keys(Control + N);enabled:root.has-accounts&&!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.command("compose","");}}
         KeyBinding {keys:@keys(Meta + N);enabled:root.has-accounts&&!root.composer&&!root.account-form&&!root.suite-welcome&&!root.suite-open&&!root.confirming;activated=>{root.command("compose","");}}
         KeyBinding {keys:@keys(Control + S);enabled:root.composer&&!root.busy&&!root.confirming;activated=>{root.command("save-draft","");}}
@@ -106,9 +106,9 @@ export component AppWindow inherits Window {
                     VerticalLayout {padding:9px;spacing:7px;
                         Button {text:root.es ? "Nuevo correo" : "New message";icon:@image-url("icons/edit.svg");primary:true;enabled:root.has-accounts&&!root.composer;clicked=>{root.command("compose","");}}
                         SectionTitle {text:root.es ? "Accesos" : "Shortcuts";}
-                        Button {text:root.es ? "No leídos" : "Unread";compact:true;checked:root.unread-only;clicked=>{root.command("unread-inbox","");}}
+                        Button {text:root.es ? "No leídos" : "Unread";compact:true;checked:root.unread-only;clicked=>{if !root.wide-layout { root.switch-organizer=false; } root.command("unread-inbox","");}}
                         ListView {vertical-stretch:1;
-                            for entry in root.shortcuts: NavItem {width:parent.width;item:entry;activate=>{root.command("navigate",entry.key);}}
+                            for entry in root.shortcuts: NavItem {width:parent.width;item:entry;activate=>{if !root.wide-layout { root.switch-organizer=false; } root.command("navigate",entry.key);}}
                         }
                         Button { text:root.es ? "Cuentas" : "Accounts"; compact:true; checked:root.show-organizer; clicked => { root.switch-organizer = !root.switch-organizer; } }
                         Divider {}

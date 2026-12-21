@@ -302,7 +302,8 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
             );
         }
     }
-    let accounts = rows.split_off(5);
+    let first_account = rows.iter().position(|row| row.kind=="account").unwrap_or(rows.len());
+    let accounts = rows.split_off(first_account);
     ui.set_shortcuts(md(rows));
     ui.set_navigation(md(accounts));
     ui.set_has_accounts(!s.accounts.is_empty());
