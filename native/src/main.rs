@@ -220,7 +220,7 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
         "",
         ":unified",
         if es {
-            "Bandeja unificada"
+            "Entrada"
         } else {
             "Unified inbox"
         },
