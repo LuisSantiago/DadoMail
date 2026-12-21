@@ -217,6 +217,8 @@ pub struct Parsed {
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Draft {
+    #[serde(default)]
+    pub writing: crate::editor::Layout,
     pub id: String,
     pub account: String,
     pub to: String,

@@ -1,0 +1,78 @@
+import { ScrollView } from "std-widgets.slint";
+import { DadoTheme, Button, Divider } from "theme.slint";
+
+export struct WritingBlock { value:string, kind:int, bold:bool, italic:bool }
+
+export component Writer inherits Rectangle {
+    in property <[WritingBlock]> blocks;
+    in-out property <int> active;
+    in property <bool> es;
+    in property <bool> locked;
+    callback apply(int);
+    callback modified();
+    private property <WritingBlock> current: root.blocks[root.active];
+    private property <int> focus-ticket;
+    function format(op:int) {
+        if !root.locked {
+            root.apply(op);
+            root.modified();
+            root.focus-ticket += 1;
+        }
+    }
+    border-radius:9px;
+    background:DadoTheme.canvas;
+    border-width:1px;
+    border-color:DadoTheme.line;
+    vertical-stretch:1;
+    min-height:108px;
+    VerticalLayout {
+        padding:5px; spacing:4px;
+        HorizontalLayout { spacing:2px; alignment:start;
+            for label[i] in ["¶","H1","H2","❝","•", "B", "I", "+", "−"]: Button {
+                compact:true; ghost:true; text:label;
+                accessible-label:(root.es ? ["Quitar formato","Título","Subtítulo","Cita","Lista","Negrita","Cursiva","Añadir bloque","Eliminar bloque vacío"] : ["Clear format","Heading","Subheading","Quote","List","Bold","Italic","Add block","Remove empty block"])[i];
+                checked:i==5 ? root.current.bold : i==6 ? root.current.italic : i>0 && i==root.current.kind;
+                enabled:!root.locked && (i!=8 || (root.blocks.length>1 && root.current.value.is-empty)) && (i!=7 || root.blocks.length<512);
+                clicked => { root.format(i); }
+            }
+        }
+        Divider {}
+        scroll := ScrollView {
+            horizontal-scrollbar-policy:always-off;
+            viewport-width:self.visible-width;
+            vertical-stretch:1;
+            VerticalLayout { alignment:start; spacing:3px;
+                for block[i] in root.blocks: Rectangle {
+                    private property <int> ticket: root.focus-ticket;
+                    changed ticket => { if i==root.active { input.focus(); } }
+                    height:max(38px, measure.preferred-height + 16px);
+                    border-radius:5px;
+                    background:root.active==i ? DadoTheme.panel : transparent;
+                    Rectangle { x:0px; width:3px; border-radius:2px; background:block.kind==3 || (root.active==i && !root.locked) ? DadoTheme.accent : transparent; }
+                    if block.kind==4: Text { x:10px; y:7px; color:DadoTheme.accent; text:"•"; font-size:17px; }
+                    measure := Text {
+                        visible:false; width:input.width; text:input.text + " ";
+                        font-size:input.font-size; font-weight:input.font-weight; font-italic:input.font-italic; wrap:word-wrap;
+                    }
+                    input := TextInput {
+                        x:block.kind>=3 ? 24px : 11px; y:7px; width:parent.width - self.x - 9px; height:parent.height - 14px;
+                        text:block.value; wrap:word-wrap; single-line:false; read-only:root.locked;
+                        color:block.kind==3 ? DadoTheme.muted : DadoTheme.text;
+                        font-size:block.kind==1 ? 24px : block.kind==2 ? 19px : 15px;
+                        font-weight:block.bold || block.kind==1 || block.kind==2 ? 700 : 400;
+                        font-italic:block.italic;
+                        changed has-focus => { if self.has-focus { root.active=i; } }
+                        edited => { block.value=self.text; root.modified(); }
+                        cursor-position-changed(pos) => {
+                            if self.has-focus {
+                                if parent.y + pos.y + 42px > scroll.visible-height - scroll.viewport-y {
+                                    scroll.viewport-y = min(0px,scroll.visible-height - parent.y - pos.y - 42px);
+                                } else if parent.y + pos.y < 0px - scroll.viewport-y { scroll.viewport-y = 0px - parent.y - pos.y; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

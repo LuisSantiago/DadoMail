@@ -6,6 +6,7 @@ mod oauth;
 mod protocol;
 mod store;
 mod suite_native;
+mod editor;
 use fs2::FileExt;
 use model::*;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -929,7 +930,7 @@ fn show_draft(ui: &AppWindow, s: &mut State, d: Draft) -> Res<()> {
     ui.set_compose_cc(ss(&d.cc));
     ui.set_compose_bcc(ss(&d.bcc));
     ui.set_compose_subject(ss(&d.subject));
-    ui.set_compose_body(ss(&d.body));
+    editor::load(ui, &d.body, &d.writing);
     compose_files(ui, &d);
     s.draft = Some(d);
     ui.set_composer(true);
@@ -1005,7 +1006,7 @@ fn draft_from_ui(ui: &AppWindow, s: &State) -> Res<Draft> {
     d.cc = ui.get_compose_cc().to_string();
     d.bcc = ui.get_compose_bcc().to_string();
     d.subject = ui.get_compose_subject().to_string();
-    d.body = ui.get_compose_body().to_string();
+    (d.body, d.writing) = editor::read(ui);
     Ok(d)
 }
 fn save_draft(ui: &AppWindow, s: &mut State, close: bool) -> Res<()> {
@@ -1573,6 +1574,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .renderer_name("software".into())
         .select()?;
     let ui = AppWindow::new()?;
+    editor::attach(&ui);
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     let root = dirs::data_dir()
         .ok_or("No data directory")?

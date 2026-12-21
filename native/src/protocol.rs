@@ -749,7 +749,12 @@ pub fn build_message(a: &Account, d: &Draft) -> Res<Message> {
     {
         b = b.references(d.references.clone());
     }
+    let alternative = crate::editor::render(&d.body, &d.writing).map(|html| {
+        MultiPart::alternative().singlepart(SinglePart::plain(d.body.clone()))
+            .singlepart(SinglePart::html(html))
+    });
     if d.attachments.is_empty() {
+        if let Some(parts) = alternative { return b.multipart(parts).map_err(err); }
         return b
             .header(ContentType::TEXT_PLAIN)
             .body(d.body.clone())
@@ -759,7 +764,10 @@ pub fn build_message(a: &Account, d: &Draft) -> Res<Message> {
         return Err("Máximo de 20 archivos adjuntos.".into());
     }
     let mut total = 0usize;
-    let mut multipart = MultiPart::mixed().singlepart(SinglePart::plain(d.body.clone()));
+    let mut multipart = match alternative {
+        Some(parts) => MultiPart::mixed().multipart(parts),
+        None => MultiPart::mixed().singlepart(SinglePart::plain(d.body.clone())),
+    };
     for path in &d.attachments {
         let info = std::fs::metadata(path).map_err(|_| "No se encuentra un archivo adjunto.")?;
         let size = usize::try_from(info.len()).map_err(|_| "Adjunto demasiado grande.")?;
@@ -827,6 +835,11 @@ mod tests {
         let raw = String::from_utf8(m.formatted()).unwrap();
         assert!(!raw.contains("private@example.com"));
         assert_eq!(m.envelope().to().len(), 2);
+        let mut rich = d.clone();
+        rich.writing = vec![(4,1,false,false)];
+        let raw = String::from_utf8(build_message(&a, &rich).unwrap().formatted()).unwrap();
+        assert!(raw.contains("multipart/alternative") && raw.contains("text/html") && raw.contains("text/plain"));
+        assert!(!raw.contains("private@example.com"));
     }
     #[test]
     fn oauth_host_lock() {

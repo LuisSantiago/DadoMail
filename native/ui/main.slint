@@ -1,3 +1,4 @@
+import { Writer, WritingBlock } from "editor.slint";
 import { ListView, ScrollView, ComboBox, Palette } from "std-widgets.slint";
 import { DadoTheme, Heading, Muted, FieldLabel, Button, SideButton, CheckBox, Divider, SectionTitle, LineEdit, TextEdit, ScrollRail } from "theme.slint";
 import { SuiteOverlay } from "suite.slint";
@@ -54,6 +55,9 @@ component MessageItem inherits Rectangle {
     accessible-role:button; accessible-label:root.item.sender+" "+root.item.subject; accessible-action-default=>{root.activate();}
 }
 export component AppWindow inherits Window {
+    in-out property <[WritingBlock]> writing;
+    in-out property <int> active-block;
+    callback format-block(int);
     title:"DadoMail"; icon:@image-url("../../app-icon.svg"); preferred-width:1320px; preferred-height:820px; min-width:940px; min-height:630px; background:DadoTheme.canvas;
     in-out property <bool> es:true; in-out property <bool> dark:true; in-out property <string> version; in-out property <bool> busy; in-out property <string> status;
     in-out property <[NavRow]> navigation; in-out property <[MailRow]> messages; in-out property <string> selected-id; in-out property <string> folder-title; in-out property <string> folder-detail;
@@ -198,15 +202,15 @@ export component AppWindow inherits Window {
         if root.composer: Rectangle {background:#0009;TouchArea {}
             VerticalLayout {alignment:center;HorizontalLayout {alignment:center;
                 Rectangle {width:min(790px,root.width - 58px);height:min(740px,root.height - 48px);background:DadoTheme.panel;border-radius:17px;border-width:1px;border-color:DadoTheme.line;
-                    VerticalLayout {padding:20px;spacing:9px;
+                    VerticalLayout {padding:root.height<710px ? 12px : 20px;spacing:root.height<710px ? 5px : 9px;
                         HorizontalLayout {Heading {text:root.es ? "Nuevo mensaje" : "New message";font-size:22px;horizontal-stretch:1;} Button {icon:@image-url("icons/close.svg");compact:true;enabled:!root.compose-sending;accessible-label:root.es ? "Cerrar y guardar borrador" : "Close and save draft";clicked=>{root.command("save-draft","");}}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Desde" : "From";width:64px;} ComboBox {model:root.account-options;current-index<=>root.compose-account;enabled:!root.compose-sending;}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Para" : "To";width:64px;} LineEdit {text<=>root.compose-to;placeholder-text:"name@example.com";enabled:!root.compose-sending;}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:"CC";width:64px;} LineEdit {text<=>root.compose-cc;enabled:!root.compose-sending;}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:"BCC";width:64px;} LineEdit {text<=>root.compose-bcc;enabled:!root.compose-sending;}}
                         HorizontalLayout {spacing:7px;FieldLabel {text:root.es ? "Asunto" : "Subject";width:64px;} LineEdit {text<=>root.compose-subject;enabled:!root.compose-sending;}}
-                        TextEdit {text<=>root.compose-body;vertical-stretch:1;min-height:110px;enabled:!root.compose-sending;}
-                        if root.compose-files.length>0: ListView {preferred-height:min(100px,root.compose-files.length*34px);vertical-stretch:0;
+                        Writer { blocks:root.writing; active <=> root.active-block; es:root.es; apply(op) => { root.format-block(op); } locked:root.compose-sending; }
+                        if root.compose-files.length>0: ListView {preferred-height:min(root.height<710px ? 36px : 100px,root.compose-files.length*34px);vertical-stretch:0;
                             for a in root.compose-files: HorizontalLayout {height:33px;spacing:6px;Image {source:@image-url("icons/paperclip.svg");width:14px;height:14px;colorize:DadoTheme.muted;}Text {text:a.label;color:DadoTheme.text;overflow:elide;horizontal-stretch:1;vertical-alignment:center;font-size:12px;}Muted {text:a.detail;}Button {icon:@image-url("icons/close.svg");compact:true;enabled:!root.compose-sending;clicked=>{root.command("remove-file",""+a.index);}}}
                         }
                         Muted {text:root.status;overflow:elide;}
