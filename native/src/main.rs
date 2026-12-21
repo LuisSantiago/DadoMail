@@ -211,7 +211,7 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
             } else {
                 count.to_string().into()
             },
-            selected: s.route.account == account && s.route.folder == folder,
+            selected: !ui.get_unread_only() && s.route.account == account && s.route.folder == folder,
             initials: initial(name).into(),
             expanded: s.expanded.contains(account),
         });
@@ -302,7 +302,9 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
             );
         }
     }
-    ui.set_navigation(md(rows));
+    let accounts = rows.split_off(5);
+    ui.set_shortcuts(md(rows));
+    ui.set_navigation(md(accounts));
     ui.set_has_accounts(!s.accounts.is_empty());
     ui.set_account_selected(!s.route.account.is_empty());
     ui.set_account_options(md(s
@@ -1255,8 +1257,10 @@ fn dispatch(
             s.limit = 240;
             refresh_list(ui, s)?;
         }
-        "navigate" => {
-            let mut route: Route = serde_json::from_str(arg).map_err(err)?;
+        "navigate" | "unread-inbox" => {
+            let mut route: Route = if cmd=="unread-inbox" {
+                Route { account:String::new(), folder:":unified".into() }
+            } else { serde_json::from_str(arg).map_err(err)? };
             if !route.account.is_empty() {
                 s.account(&route.account)?;
             }
@@ -1277,7 +1281,7 @@ fn dispatch(
             s.route = route;
             s.limit = 240;
             ui.set_search("".into());
-            ui.set_unread_only(false);
+            ui.set_unread_only(cmd=="unread-inbox");
             clear_reader(ui, s);
             refresh(ui, s)?;
             let remote = !s.route.account.is_empty() && !s.route.folder.starts_with(':');

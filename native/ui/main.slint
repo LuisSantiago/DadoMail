@@ -55,12 +55,16 @@ component MessageItem inherits Rectangle {
     accessible-role:button; accessible-label:root.item.sender+" "+root.item.subject; accessible-action-default=>{root.activate();}
 }
 export component AppWindow inherits Window {
+    private property <bool> switch-organizer;
+    private property <bool> wide-layout: root.width >= 1080px;
+    private property <bool> show-organizer: root.wide-layout != root.switch-organizer;
+    changed wide-layout => { root.switch-organizer=false; }
     in-out property <[WritingBlock]> writing;
     in-out property <int> active-block;
     callback format-block(int);
     title:"DadoMail"; icon:@image-url("../../app-icon.svg"); preferred-width:1320px; preferred-height:820px; min-width:940px; min-height:630px; background:DadoTheme.canvas;
     in-out property <bool> es:true; in-out property <bool> dark:true; in-out property <string> version; in-out property <bool> busy; in-out property <string> status;
-    in-out property <[NavRow]> navigation; in-out property <[MailRow]> messages; in-out property <string> selected-id; in-out property <string> folder-title; in-out property <string> folder-detail;
+    in-out property <[NavRow]> shortcuts; in-out property <[NavRow]> navigation; in-out property <[MailRow]> messages; in-out property <string> selected-id; in-out property <string> folder-title; in-out property <string> folder-detail;
     in-out property <string> search; in-out property <bool> unread-only; in-out property <bool> more; in-out property <bool> has-accounts; in-out property <bool> account-selected;
     in-out property <bool> message-selected; in-out property <bool> message-unread; in-out property <bool> message-starred; in-out property <bool> message-movable; in-out property <bool> message-trashable; in-out property <bool> message-archivable;
     in-out property <string> read-subject; in-out property <string> read-from; in-out property <string> read-to; in-out property <string> read-date; in-out property <string> read-body; in-out property <string> read-account; in-out property <string> read-initials; in-out property <[AttachmentRow]> read-attachments;
@@ -87,7 +91,7 @@ export component AppWindow inherits Window {
             Rectangle {height:64px;background:DadoTheme.panel;
                 HorizontalLayout {padding-left:17px;padding-right:17px;spacing:12px;
                     Image {source:@image-url("../../app-icon.svg");width:35px;height:35px;}
-                    Heading {text:"DadoMail";font-size:23px;}
+                    Heading {text:"DadoMail";font-size:20px;}
                     Rectangle {horizontal-stretch:1;}
                     if root.busy: Muted {text:root.es ? "Sincronizando…" : "Working…";}
                     if !root.suite-url.is-empty: Button {text:root.es ? "Actualizar app" : "Update app";primary:true;icon:@image-url("icons/download.svg");clicked=>{root.suite-command("open");}}
@@ -98,9 +102,25 @@ export component AppWindow inherits Window {
             }
             Divider {}
             HorizontalLayout {spacing:0;vertical-stretch:1;
-                Rectangle {width:root.width<1100px ? 220px : 247px;background:DadoTheme.panel;
-                    VerticalLayout {padding:12px;spacing:9px;
+                Rectangle {width:root.width<1230px ? 166px : 188px;background:DadoTheme.panel;
+                    VerticalLayout {padding:9px;spacing:7px;
                         Button {text:root.es ? "Nuevo correo" : "New message";icon:@image-url("icons/edit.svg");primary:true;enabled:root.has-accounts&&!root.composer;clicked=>{root.command("compose","");}}
+                        SectionTitle {text:root.es ? "Accesos" : "Shortcuts";}
+                        Button {text:root.es ? "No leídos" : "Unread";compact:true;checked:root.unread-only;clicked=>{root.command("unread-inbox","");}}
+                        ListView {vertical-stretch:1;
+                            for entry in root.shortcuts: NavItem {width:parent.width;item:entry;activate=>{root.command("navigate",entry.key);}}
+                        }
+                        Button { text:root.es ? "Cuentas" : "Accounts"; compact:true; checked:root.show-organizer; clicked => { root.switch-organizer = !root.switch-organizer; } }
+                        Divider {}
+                        Button {text:root.es ? "Añadir cuenta" : "Add account";icon:@image-url("icons/plus.svg");enabled:!root.busy;clicked=>{root.command("add-account","");}}
+                        if root.account-selected: Button {text:root.es ? "Editar cuenta" : "Edit account";icon:@image-url("icons/person.svg");enabled:!root.busy;clicked=>{root.command("edit-account","");}}
+                        Button {text:root.es ? "Información" : "About";icon:@image-url("icons/info.svg");compact:true;ghost:true;clicked=>{root.suite-command("open");}}
+                        Muted {text:"v"+root.version;}
+                    }
+                }
+                Rectangle {width:1px;background:DadoTheme.line;}
+                if root.show-organizer: Rectangle { width:root.wide-layout ? (root.width<1230px ? 177px : 210px) : 242px; background:DadoTheme.panel;
+                    VerticalLayout { padding:10px; spacing:7px;
                         HorizontalLayout {spacing:4px;
                             SectionTitle {text:root.es ? "Buzones" : "Mailboxes";horizontal-stretch:1;}
                             Button {icon:@image-url("icons/plus.svg");accessible-label:root.es ? "Añadir cuenta" : "Add account";compact:true;enabled:!root.busy;clicked=>{root.command("add-account","");}}
@@ -108,28 +128,20 @@ export component AppWindow inherits Window {
                         Rectangle {vertical-stretch:1;clip:true;
                             HorizontalLayout {spacing:3px;
                                 nav-list:=ListView {vertical-scrollbar-policy:always-off; horizontal-scrollbar-policy:always-off;vertical-stretch:1;
-                                    for entry in root.navigation: NavItem {width:nav-list.visible-width;item:entry;activate=>{root.command("navigate",entry.key);}}
+                                    for entry in root.navigation: NavItem {width:nav-list.visible-width;item:entry;activate=>{if !root.wide-layout && entry.kind!="account" { root.switch-organizer=false; } root.command("navigate",entry.key);}}
                                 }
                                 ScrollRail {content-size:nav-list.content-height;viewport-size:nav-list.visible-height;position<=>nav-list.content-y;}
                             }
                         }
-                        Divider {}
-                        Button {text:root.es ? "Añadir cuenta" : "Add account";icon:@image-url("icons/plus.svg");enabled:!root.busy;clicked=>{root.command("add-account","");}}
-                        if root.account-selected: Button {text:root.es ? "Editar cuenta" : "Edit account";icon:@image-url("icons/person.svg");enabled:!root.busy;clicked=>{root.command("edit-account","");}}
-                        Button {text:root.es ? "Información y soporte" : "About & support";icon:@image-url("icons/info.svg");compact:true;ghost:true;clicked=>{root.suite-command("open");}}
-                        Muted {text:"v"+root.version;}
+                        if !root.has-accounts: Muted {text:root.es ? "Añade una cuenta para ver sus carpetas." : "Add an account to see its folders.";}
                     }
+                    Rectangle { x:parent.width - 1px; width:1px; background:DadoTheme.line; }
                 }
-                Rectangle {width:1px;background:DadoTheme.line;}
-                Rectangle {width:root.width<1080px ? 300px : 355px;background:DadoTheme.canvas;
+                Rectangle {visible:root.wide-layout || !root.show-organizer; width:root.width<1230px ? 265px : 310px;background:DadoTheme.canvas;
                     VerticalLayout {padding:12px;spacing:8px;
-                        HorizontalLayout {spacing:6px; Heading {text:root.folder-title;overflow:elide;font-size:19px;horizontal-stretch:1;} }
+                        HorizontalLayout {spacing:6px; Heading {text:root.unread-only ? (root.es ? "No leídos" : "Unread") : root.folder-title;overflow:elide;font-size:17px;horizontal-stretch:1;} }
                         Muted {text:root.folder-detail;overflow:elide;}
                         search-input:=LineEdit {focus-request:root.search-focus-request; text<=>root.search;placeholder-text:root.es ? "Buscar correo…" : "Search messages…";edited=>{root.command("search","");}}
-                        HorizontalLayout {spacing:5px;
-                            Button {text:root.es ? "Todos" : "All";compact:true;ghost:true;checked:!root.unread-only;horizontal-stretch:1;clicked=>{root.unread-only=false;root.command("search","");}}
-                            Button {text:root.es ? "No leídos" : "Unread";compact:true;ghost:true;checked:root.unread-only;horizontal-stretch:1;clicked=>{root.unread-only=true;root.command("search","");}}
-                        }
                         Divider {}
                         Rectangle {vertical-stretch:1;clip:true;
                             HorizontalLayout {spacing:3px;
@@ -166,7 +178,7 @@ export component AppWindow inherits Window {
                             Button {icon:@image-url("icons/trash.svg");accessible-label:root.es ? "Mover a papelera" : "Move to trash";compact:true;danger:true;enabled:root.message-trashable&&!root.busy;clicked=>{root.command("trash","");}}
                         }
                         Divider {}
-                        Text {text:root.read-subject;font-size:23px;font-weight:650;color:DadoTheme.text;wrap:word-wrap;}
+                        Text {text:root.read-subject;font-size:20px;font-weight:650;color:DadoTheme.text;wrap:word-wrap;}
                         HorizontalLayout {spacing:10px;
                             Rectangle {width:42px;height:42px;border-radius:13px;background:DadoTheme.selected;Text {text:root.read-initials;font-size:15px;font-weight:650;color:DadoTheme.accent;horizontal-alignment:center;vertical-alignment:center;}}
                             VerticalLayout {spacing:3px;horizontal-stretch:1;
