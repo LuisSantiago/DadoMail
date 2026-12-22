@@ -12,6 +12,7 @@ impl Platform for PreviewPlatform {
 fn render(w: &MinimalSoftwareWindow, name: &str, width: u32, height: u32) {
     w.set_size(PhysicalSize::new(width, height));
     w.request_redraw();
+    slint::platform::update_timers_and_animations();
     let mut buffer = vec![Rgb8Pixel::default(); width as usize * height as usize];
     assert!(w.draw_if_needed(|r| {
         r.render(&mut buffer, width as usize);
@@ -235,6 +236,24 @@ fn renders_mail_workspace_and_search() {
     show_draft(&ui, &mut s, saved).unwrap();
     assert_eq!(editor::read(&ui), (draft.body, draft.writing));
     render(&w, "mail-compose", 1320, 820);
+    {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let position = slint::LogicalPosition::new(405., 415.);
+        for event in [
+            WindowEvent::PointerPressed { position, button: PointerEventButton::Left },
+            WindowEvent::PointerReleased { position, button: PointerEventButton::Left },
+            WindowEvent::KeyPressed { text: "ñ".into() },
+            WindowEvent::KeyReleased { text: "ñ".into() },
+        ] { ui.window().dispatch_event(event); }
+        assert_eq!(editor::read(&ui).0.len(),body.len()+2);
+        command("undo",false);
+        assert_eq!(editor::read(&ui).0,body);
+    }
+    render(&w,"mail-compose-compact",1024,630);
+    ui.set_settings_open(true);
+    render(&w,"mail-settings",1024,630);
+    ui.set_settings_open(false);
+
     ui.set_composer(false);
     edit_account(&ui, &mut s, None);
     ui.set_p_name("Personal".into());

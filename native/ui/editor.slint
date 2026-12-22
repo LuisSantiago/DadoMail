@@ -47,8 +47,8 @@ export component Writer inherits Rectangle {
             Button {compact:true;ghost:true;text:"↷";accessible-label:root.es ? "Rehacer" : "Redo";enabled:root.can-redo&&!root.locked;clicked=>{root.apply("redo","");}}
         }
         if root.tab==0: HorizontalLayout {spacing:2px;alignment:start;
-            for label[i] in ["B","I","U","S"]: Button {
-                compact:true;ghost:true;text:label;enabled:!root.locked;
+            for glyph[i] in [@image-url("icons/format-bold.svg"),@image-url("icons/format-italic.svg"),@image-url("icons/format-underline.svg"),@image-url("icons/format-strike.svg")]: Button {
+                compact:true;ghost:true;icon:glyph;enabled:!root.locked;
                 accessible-label:(root.es ? ["Negrita","Cursiva","Subrayado","Tachado"] : ["Bold","Italic","Underline","Strike"])[i];
                 checked:mod(floor(root.pen-flags / [1,2,4,8][i]),2)==1;
                 clicked=>{root.apply(["bold","italic","under","strike"][i],"");}
@@ -94,7 +94,7 @@ export component Writer inherits Rectangle {
                         ev.text==Key.UpArrow ? "up" : ev.text==Key.DownArrow ? "downkey" :
                         ev.text==Key.Home ? "home" : ev.text==Key.End ? "end" :
                         ev.text==Key.Return ? "enter" : ev.text==Key.Delete ? "delete" :
-                        ev.text==Key.Backspace ? "back" : ev.text==Key.Tab ? "tab" : "key",
+                        ev.text==Key.Backspace ? "back" : (ev.text==Key.Tab || ev.text==Key.Backtab) ? "tab" : "key",
                         ev.text,0,0,ev.modifiers.shift,ev.modifiers.control || ev.modifiers.meta);
                     return accept;
                 }
