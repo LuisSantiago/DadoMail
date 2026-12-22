@@ -836,7 +836,7 @@ mod tests {
         assert!(!raw.contains("private@example.com"));
         assert_eq!(m.envelope().to().len(), 2);
         let mut rich = d.clone();
-        rich.writing = vec![(4,1,false,false)];
+        rich.writing = crate::editor::Layout::Classic(vec![(4,1,false,false)]);
         let raw = String::from_utf8(build_message(&a, &rich).unwrap().formatted()).unwrap();
         assert!(raw.contains("multipart/alternative") && raw.contains("text/html") && raw.contains("text/plain"));
         assert!(!raw.contains("private@example.com"));

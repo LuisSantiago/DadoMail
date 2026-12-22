@@ -1249,6 +1249,7 @@ fn dispatch(
                 s.prefs.es = !ui.get_es();
                 ui.set_es(s.prefs.es);
             } else {
+                s.prefs.signature = ui.get_signature().to_string();
                 s.prefs.sync_minutes = ui.get_sync_interval().parse::<u64>().unwrap_or(5).min(60);
             }
             s.store.save_preferences(&s.prefs)?;
@@ -1602,6 +1603,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let prefs = store.preferences();
     ui.set_dark(prefs.dark);
     ui.set_es(prefs.es);
+    ui.set_signature(prefs.signature.as_str().into());
     ui.set_sync_interval(prefs.sync_minutes.to_string().into());
     let expanded = accounts.iter().map(|a| a.id.clone()).collect();
     let state = Rc::new(RefCell::new(State {

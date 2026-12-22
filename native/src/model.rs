@@ -236,6 +236,7 @@ pub struct Preferences {
     pub dark: bool,
     pub es: bool,
     pub sync_minutes: u64,
+    pub signature: String,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -243,6 +244,7 @@ impl Default for Preferences {
             dark: true,
             es: std::env::var("LANG").unwrap_or_default().starts_with("es"),
             sync_minutes: 5,
+            signature: String::new(),
         }
     }
 }

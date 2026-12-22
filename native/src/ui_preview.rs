@@ -213,11 +213,21 @@ fn renders_mail_workspace_and_search() {
         "Hola Lucía,\n\n¡Perfecto! Lo reviso esta tarde y te comento.\n\nGracias.".into(),
     );
     editor::attach(&ui);
-    editor::load(&ui, &ui.get_compose_body(), &vec![]);
-    ui.invoke_format_block(6);
+    editor::load(&ui, &ui.get_compose_body(), &Default::default());
+    ui.set_paper_width(480);
+    ui.set_paper_height(190);
+    let command = |op:&str, shift:bool| ui.invoke_editor_action(op.into(),"".into(),0,0,shift,false);
+    command("end",true);
+    assert!(command("bold",false));
+    assert!(command("undo",false));
+    assert!(command("redo",false));
+    command("home",false);
+    let (body,layout)=editor::read(&ui);
+    assert!(editor::render(&body,&layout).unwrap().contains("<strong>"));
+    assert_eq!(body,ui.get_compose_body().as_str());
     let draft = draft_from_ui(&ui, &s).unwrap();
     assert_eq!(draft.body, ui.get_compose_body().as_str());
-    assert_eq!(draft.writing, vec![(draft.body.len(), 0, false, true)]);
+    assert_eq!(draft.writing,layout);
     s.store.draft(&draft).unwrap();
     let saved = s.store.drafts(&draft.account).unwrap().into_iter()
         .find(|d| d.id == draft.id).unwrap();
