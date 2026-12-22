@@ -40,9 +40,15 @@ Las capturas utilizan cuentas y mensajes ficticios.
 
 El servicio debe permitir el protocolo elegido y el envío SMTP autenticado. La misma credencial se utiliza para recepción y envío. Para OAuth, consulta [la configuración de Google y Microsoft](docs/oauth.md).
 
-## Privacidad y rendimiento
+## Redactar un mensaje
 
-El editor aplica títulos, citas, listas, negrita y cursiva al bloque activo. Pulsa **+** para añadir otro bloque, **¶** para quitar el formato y **−** para borrar un bloque vacío. Intro añade una línea dentro del mismo bloque. Los borradores conservan los estilos. Al enviar un mensaje con formato se incluyen versiones de texto plano y HTML, también cuando hay adjuntos.
+Selecciona una frase para darle formato desde **Texto** o cambiar su fuente, tamaño y color en **Estilo**. En **Párrafo** encontrarás títulos, citas, listas, sangría y alineación. Usa **Insertar** para añadir un enlace, una imagen local o una tabla sencilla. Para añadir tu firma, guárdala primero en **Ajustes** y elige **Insertar > Firma** al redactar.
+
+Pulsa **Cc / Cco** para mostrar los campos de copia. Los borradores conservan el formato y los destinatarios. Ctrl+V pega los estilos compatibles y Ctrl+Mayús+V pega texto sin formato. Usa Ctrl+Z para deshacer y Ctrl+Mayús+Z para rehacer.
+
+El editor utiliza Slint y Cosmic Text sin WebView. Los mensajes con formato incluyen texto plano y HTML. Las imágenes insertadas viajan dentro del correo como partes MIME vinculadas por Content-ID.
+
+## Privacidad y rendimiento
 
 Las contraseñas y tokens se guardan en el llavero del sistema. Si el llavero no está disponible, la app no guarda las credenciales en texto plano. La caché SQLite y los borradores permanecen en el equipo, **no están cifrados por DadoMail**: usa el cifrado de disco de tu sistema si necesitas protegerlos.
 

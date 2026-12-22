@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar
+
+- Formato por selección, pegado con estilos, tablas sencillas e imágenes insertadas en mensajes MIME.
+- Firma configurable en Ajustes, botones ajustados al texto y campos de copia desplegables.
+
 ## 0.1.0
 
 - Primera versión de DadoMail con interfaz de escritorio común de la suite Dado, acento violeta y temas claro/oscuro.

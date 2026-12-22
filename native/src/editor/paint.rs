@@ -5,7 +5,7 @@ use slint::{SharedPixelBuffer,Rgba8Pixel};
 #[derive(Default,Copy,Clone,Debug)]
 pub(super) struct Point {pub pos:usize,pub x:i32,pub y:i32,pub h:i32}
 struct Cell {x:i32,y:i32,w:i32,h:i32,base:usize,prefix:usize,buffer:Buffer,grid:bool,quote:bool}
-struct Picture {pos:usize,y:i32,image:image::RgbaImage}
+struct Picture {pos:usize,y:i32,encoded:String,image:image::RgbaImage}
 pub(super) struct Page{
     fonts:FontSystem,cache:SwashCache,cells:Vec<Cell>,images:Vec<Picture>,
     pub points:Vec<Point>, pub w:i32,pub h:i32,pub scroll:i32,total:i32,dark:bool
@@ -47,13 +47,18 @@ impl Canvas{
 impl Page{
     pub fn new()->Self{Self{fonts:FontSystem::new(),cache:SwashCache::new(),cells:vec![],images:vec![],points:vec![],w:0,h:0,scroll:0,total:0,dark:false}}
     pub fn hit(&self,x:i32,y:i32)->usize{
+        if let Some(pic)=self.images.iter().find(|pic| y>=pic.y && y<pic.y+pic.image.height() as i32){
+            return pic.pos;
+        }
         self.points.iter().min_by_key(|p|(((p.y-y).max(y-p.y-p.h)).max(0), (p.x-x).abs())).map_or(0,|p|p.pos)
     }
     pub fn point(&self,pos:usize)->Point{
         self.points.iter().rev().find(|p|p.pos==pos).copied().unwrap_or_default()
     }
     fn shape(&mut self,doc:&Doc){
-        self.cells.clear();self.points.clear();self.images.clear();
+        self.cells.clear();self.points.clear();
+        // Reuse thumbnails across keystrokes, including edits before the image.
+        let mut previous=std::mem::take(&mut self.images);
         let mut y=8;let mut pos=0;let mut number=0;
         let mut offsets=vec![];let mut n=0;
         for r in &doc.runs {n+=r.n;offsets.push(n);}
@@ -108,10 +113,18 @@ impl Page{
             }
             for cell in &mut self.cells[first..]{cell.h=height;}
             y+=height+if grid{9}else{5};
-            if !f.image.is_empty() && kind==9 {
-                if let Some(img)=super::decode_image(&f.image,self.w-24,220){
-                    let h=img.height() as i32;
-                    self.images.push(Picture{pos,y,image:img});y+=h+6;
+            for (i,run) in doc.runs.iter().enumerate().skip(start) {
+                let at=offsets[i]-run.n;
+                if at>=pos+line.len(){break}
+                let encoded=&run.style.image;
+                if encoded.is_empty(){continue}
+                let image=if let Some(index)=previous.iter().position(|old|old.encoded==*encoded){
+                    Some(previous.swap_remove(index).image)
+                }else{super::decode_image(encoded,self.w-24,220)};
+                if let Some(image)=image{
+                    let h=image.height() as i32;
+                    self.images.push(Picture{pos:at,y,encoded:encoded.clone(),image});
+                    y+=h+6;
                 }
             }
             pos+=line.len()+1;
@@ -121,6 +134,7 @@ impl Page{
     pub fn paint(&mut self,ui:&AppWindow,state:&Snapshot,rebuild:bool,follow:bool,focus:bool){
         let w=ui.get_paper_width().clamp(100,4096);let h=ui.get_paper_height().clamp(32,3072);
         if rebuild||self.w!=w||self.dark!=ui.get_dark(){
+            if self.w!=w {self.images.clear();}
             self.w=w;self.dark=ui.get_dark();self.shape(&state.doc);
         }
         self.h=h;
