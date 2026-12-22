@@ -7,13 +7,150 @@ on:
 permissions:
   contents: read
 jobs:
-  resolve:
-    runs-on: ubuntu-24.04
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    env:
+      DADO_GOOGLE_CLIENT_ID: ${{ vars.DADO_GOOGLE_CLIENT_ID }}
+      DADO_MICROSOFT_CLIENT_ID: ${{ vars.DADO_MICROSOFT_CLIENT_ID }}
+      DADO_FEEDBACK_APP_ID: ${{ vars.DADO_FEEDBACK_APP_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo metadata --format-version 1 --manifest-path native/Cargo.toml --filter-platform x86_64-unknown-linux-gnu > /dev/null
+        with:
+          targets: ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libfontconfig1-dev libxkbcommon-dev libx11-dev libxcb1-dev libwayland-dev libdbus-1-dev libssl-dev
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Read native package version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' native/Cargo.toml | head -n 1)"
+          test -n "$version"
+          echo "DADO_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify native dependency tree
+        shell: bash
+        run: |
+          cargo tree --locked --manifest-path native/Cargo.toml --target ${{ matrix.target }} -e normal > dependencies.txt
+          if grep -Ei '(^|[[:space:]])(tauri|wry|webkit2gtk|webview2-com)([-[:space:]]|$)' dependencies.txt; then
+            echo "Embedded browser dependency detected"
+            exit 1
+          fi
+      - name: Enable visual review of synthetic data
+        if: runner.os == 'Linux'
+        run: echo "DADO_RENDER_PREVIEW_DIR=$RUNNER_TEMP/preview" >> "$GITHUB_ENV"
+      - run: cargo test --locked --manifest-path native/Cargo.toml --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: native-ui
+          path: ${{ runner.temp }}/preview/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - run: cargo build --release --locked --manifest-path native/Cargo.toml --target ${{ matrix.target }}
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts,stage | Out-Null
+          Copy-Item native/target/${{ matrix.target }}/release/dadomail.exe stage/DadoMail.exe
+          Copy-Item docs/native-portable.txt stage/portable.txt
+          Copy-Item LICENSE stage/LICENSE.txt
+          Copy-Item native/ui/icons/LICENSE stage/THIRD-PARTY-NOTICES.txt
+          Compress-Archive -Path stage/* -DestinationPath "artifacts/DadoMail_${env:DADO_VERSION}_native_x64_portable.zip"
+      - name: Package unsigned Windows MSIX
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          STORE_PACKAGE_NAME: ${{ vars.STORE_PACKAGE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_PACKAGE_VERSION: ${{ vars.STORE_PACKAGE_VERSION }}
+        run: ./scripts/package-msix.ps1 -Target ${{ matrix.target }}
+      - name: Upload Windows Store package
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Store-MSIX-DadoMail-native-x64
+          path: store-package/
+          if-no-files-found: error
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p artifacts stage/DEBIAN stage/usr/bin stage/usr/share/applications stage/usr/share/icons/hicolor/512x512/apps stage/usr/share/doc/dadomail
+          install -m755 native/target/${{ matrix.target }}/release/dadomail stage/usr/bin/dadomail
+          install -m644 native/assets/icon.png stage/usr/share/icons/hicolor/512x512/apps/dadomail.png
+          install -m644 LICENSE stage/usr/share/doc/dadomail/LICENSE.txt
+          install -m644 native/ui/icons/LICENSE stage/usr/share/doc/dadomail/THIRD-PARTY-NOTICES.txt
+          cat > stage/DEBIAN/control <<CONTROL
+          Package: dadomail
+          Version: $DADO_VERSION
+          Architecture: amd64
+          Maintainer: Dado Estudio
+          Depends: libc6, libgcc-s1, libfontconfig1, libxkbcommon0, libx11-6, libxcb1, libdbus-1-3, libssl3
+          Description: DadoMail native email client
+          CONTROL
+          cat > stage/usr/share/applications/com.dadomail.desktop.desktop <<'DESKTOP'
+          [Desktop Entry]
+          Name=DadoMail
+          Exec=dadomail
+          Icon=dadomail
+          Type=Application
+          Categories=Network;Email;
+          Terminal=false
+          DESKTOP
+          dpkg-deb --build --root-owner-group stage "artifacts/DadoMail_${DADO_VERSION}_native_amd64.deb"
+          tar -czf "artifacts/DadoMail_${DADO_VERSION}_native_amd64.tar.gz" -C "$PWD/stage/usr/bin" dadomail -C "$PWD/stage/usr/share/doc/dadomail" THIRD-PARTY-NOTICES.txt LICENSE.txt
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p artifacts stage/DadoMail.app/Contents/{MacOS,Resources} icon.iconset
+          cp native/target/${{ matrix.target }}/release/dadomail stage/DadoMail.app/Contents/MacOS/DadoMail
+          for size in 16 32 128 256 512; do
+            sips -z "$size" "$size" native/assets/icon.png --out "icon.iconset/icon_${size}x${size}.png" >/dev/null
+            sips -z "$((size*2))" "$((size*2))" native/assets/icon.png --out "icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+          done
+          iconutil -c icns icon.iconset -o stage/DadoMail.app/Contents/Resources/icon.icns
+          cp LICENSE stage/DadoMail.app/Contents/Resources/LICENSE.txt
+          cp native/ui/icons/LICENSE stage/DadoMail.app/Contents/Resources/THIRD-PARTY-NOTICES.txt
+          cat > stage/DadoMail.app/Contents/Info.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleName</key><string>DadoMail</string>
+          <key>CFBundleDisplayName</key><string>DadoMail</string>
+          <key>CFBundleIdentifier</key><string>com.dadomail.desktop</string>
+          <key>CFBundleExecutable</key><string>DadoMail</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>$DADO_VERSION</string>
+          <key>CFBundleVersion</key><string>$DADO_VERSION</string>
+          <key>CFBundleIconFile</key><string>icon</string>
+          <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          codesign --force --sign - stage/DadoMail.app
+          hdiutil create -volname DadoMail -srcfolder stage -ov -format UDZO "artifacts/DadoMail_${DADO_VERSION}_native_${{ matrix.target }}.dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: native-lock
-          path: native/Cargo.lock
+          name: DadoMail-native-${{ matrix.target }}
+          path: |
+            artifacts/
+            dependencies.txt
+          if-no-files-found: error
