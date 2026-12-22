@@ -749,7 +749,38 @@ pub fn build_message(a: &Account, d: &Draft) -> Res<Message> {
     {
         b = b.references(d.references.clone());
     }
+    let mut total = 0usize;
+    let alternative = if let Some(html) = crate::editor::render(&d.body, &d.writing) {
+        // Use MIME parts so clients do not need to support data URLs.
+        let mut images = Vec::new();
+        let mut rest = html.as_str();
+        let mut body = String::new();
+        while let Some((before, encoded)) = rest.split_once("src=\"data:image/png;base64,") {
+            let (data, tail) = encoded.split_once('"').ok_or("Imagen incompleta")?;
+            let bytes = STANDARD.decode(data).map_err(|_| "Imagen no válida")?;
+            total += bytes.len();
+            if total > 12 * 1024 * 1024 || images.len() >= 64 {
+                return Err("Demasiadas imágenes en el mensaje.".into());
+            }
+            let id = format!("{}@dadomail.local", uuid::Uuid::new_v4());
+            body.push_str(before);
+            body.push_str(&format!("src=\"cid:{id}\""));
+            images.push(MailAttachment::new_inline(id).body(bytes, ContentType::parse("image/png").unwrap()));
+            rest = tail;
+        }
+        body.push_str(rest);
+        let parts = MultiPart::alternative().singlepart(SinglePart::plain(d.body.replace('▧', "[Image]")));
+        let html_part = SinglePart::html(body);
+        Some(if images.is_empty() {
+            parts.singlepart(html_part)
+        } else {
+            let mut related = MultiPart::related().singlepart(html_part);
+            for image in images { related = related.singlepart(image); }
+            parts.multipart(related)
+        })
+    } else { None };
     if d.attachments.is_empty() {
+        if let Some(parts) = alternative { return b.multipart(parts).map_err(err); }
         return b
             .header(ContentType::TEXT_PLAIN)
             .body(d.body.clone())
@@ -758,8 +789,10 @@ pub fn build_message(a: &Account, d: &Draft) -> Res<Message> {
     if d.attachments.len() > 20 {
         return Err("Máximo de 20 archivos adjuntos.".into());
     }
-    let mut total = 0usize;
-    let mut multipart = MultiPart::mixed().singlepart(SinglePart::plain(d.body.clone()));
+    let mut multipart = match alternative {
+        Some(parts) => MultiPart::mixed().multipart(parts),
+        None => MultiPart::mixed().singlepart(SinglePart::plain(d.body.clone())),
+    };
     for path in &d.attachments {
         let info = std::fs::metadata(path).map_err(|_| "No se encuentra un archivo adjunto.")?;
         let size = usize::try_from(info.len()).map_err(|_| "Adjunto demasiado grande.")?;
@@ -827,6 +860,16 @@ mod tests {
         let raw = String::from_utf8(m.formatted()).unwrap();
         assert!(!raw.contains("private@example.com"));
         assert_eq!(m.envelope().to().len(), 2);
+        let mut rich = d.clone();
+        rich.writing = crate::editor::Layout::Classic(vec![(4,1,false,false)]);
+        let raw = String::from_utf8(build_message(&a, &rich).unwrap().formatted()).unwrap();
+        assert!(raw.contains("multipart/alternative") && raw.contains("text/html") && raw.contains("text/plain"));
+        assert!(!raw.contains("private@example.com"));
+        rich.body = "▧".into();
+        rich.writing = serde_json::from_str(r#"{"runs":[{"n":3,"style":{"kind":9,"image":"YWJj"}}]}"#).unwrap();
+        let raw = String::from_utf8(build_message(&a, &rich).unwrap().formatted()).unwrap();
+        assert!(raw.contains("multipart/related") && raw.contains("Content-ID:"));
+        assert!(!raw.contains("data:image"));
     }
     #[test]
     fn oauth_host_lock() {

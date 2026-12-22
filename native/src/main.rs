@@ -6,6 +6,7 @@ mod oauth;
 mod protocol;
 mod store;
 mod suite_native;
+mod editor;
 use fs2::FileExt;
 use model::*;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -210,7 +211,7 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
             } else {
                 count.to_string().into()
             },
-            selected: s.route.account == account && s.route.folder == folder,
+            selected: !ui.get_unread_only() && s.route.account == account && s.route.folder == folder,
             initials: initial(name).into(),
             expanded: s.expanded.contains(account),
         });
@@ -219,7 +220,7 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
         "",
         ":unified",
         if es {
-            "Bandeja unificada"
+            "Entrada"
         } else {
             "Unified inbox"
         },
@@ -301,7 +302,10 @@ fn refresh_nav(ui: &AppWindow, s: &State) {
             );
         }
     }
-    ui.set_navigation(md(rows));
+    let first_account = rows.iter().position(|row| row.kind=="account").unwrap_or(rows.len());
+    let accounts = rows.split_off(first_account);
+    ui.set_shortcuts(md(rows));
+    ui.set_navigation(md(accounts));
     ui.set_has_accounts(!s.accounts.is_empty());
     ui.set_account_selected(!s.route.account.is_empty());
     ui.set_account_options(md(s
@@ -929,7 +933,7 @@ fn show_draft(ui: &AppWindow, s: &mut State, d: Draft) -> Res<()> {
     ui.set_compose_cc(ss(&d.cc));
     ui.set_compose_bcc(ss(&d.bcc));
     ui.set_compose_subject(ss(&d.subject));
-    ui.set_compose_body(ss(&d.body));
+    editor::load(ui, &d.body, &d.writing);
     compose_files(ui, &d);
     s.draft = Some(d);
     ui.set_composer(true);
@@ -1005,7 +1009,7 @@ fn draft_from_ui(ui: &AppWindow, s: &State) -> Res<Draft> {
     d.cc = ui.get_compose_cc().to_string();
     d.bcc = ui.get_compose_bcc().to_string();
     d.subject = ui.get_compose_subject().to_string();
-    d.body = ui.get_compose_body().to_string();
+    (d.body, d.writing) = editor::read(ui);
     Ok(d)
 }
 fn save_draft(ui: &AppWindow, s: &mut State, close: bool) -> Res<()> {
@@ -1245,6 +1249,7 @@ fn dispatch(
                 s.prefs.es = !ui.get_es();
                 ui.set_es(s.prefs.es);
             } else {
+                s.prefs.signature = ui.get_signature().to_string();
                 s.prefs.sync_minutes = ui.get_sync_interval().parse::<u64>().unwrap_or(5).min(60);
             }
             s.store.save_preferences(&s.prefs)?;
@@ -1254,8 +1259,10 @@ fn dispatch(
             s.limit = 240;
             refresh_list(ui, s)?;
         }
-        "navigate" => {
-            let mut route: Route = serde_json::from_str(arg).map_err(err)?;
+        "navigate" | "unread-inbox" => {
+            let mut route: Route = if cmd=="unread-inbox" {
+                Route { account:String::new(), folder:":unified".into() }
+            } else { serde_json::from_str(arg).map_err(err)? };
             if !route.account.is_empty() {
                 s.account(&route.account)?;
             }
@@ -1276,7 +1283,7 @@ fn dispatch(
             s.route = route;
             s.limit = 240;
             ui.set_search("".into());
-            ui.set_unread_only(false);
+            ui.set_unread_only(cmd=="unread-inbox");
             clear_reader(ui, s);
             refresh(ui, s)?;
             let remote = !s.route.account.is_empty() && !s.route.folder.starts_with(':');
@@ -1573,6 +1580,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .renderer_name("software".into())
         .select()?;
     let ui = AppWindow::new()?;
+    editor::attach(&ui);
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     let root = dirs::data_dir()
         .ok_or("No data directory")?
@@ -1595,6 +1603,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let prefs = store.preferences();
     ui.set_dark(prefs.dark);
     ui.set_es(prefs.es);
+    ui.set_signature(prefs.signature.as_str().into());
     ui.set_sync_interval(prefs.sync_minutes.to_string().into());
     let expanded = accounts.iter().map(|a| a.id.clone()).collect();
     let state = Rc::new(RefCell::new(State {

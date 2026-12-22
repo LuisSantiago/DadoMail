@@ -1,0 +1,123 @@
+import { DadoTheme, Button, Divider, LineEdit } from "theme.slint";
+import { ComboBox } from "std-widgets.slint";
+
+export component Writer inherits Rectangle {
+    in property <image> paper;
+    in-out property <int> paper-width;
+    in-out property <int> paper-height;
+    in property <int> paper-offset;
+    in property <int> paper-extent;
+    in property <int> pen-flags;
+    in property <int> pen-size;
+    in property <int> pen-font;
+    in property <int> pen-kind;
+    in property <int> pen-ink;
+    in property <int> pen-align;
+    in property <bool> pen-mark;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in property <string> pen-link;
+    in property <bool> es;
+    in property <bool> locked;
+    in property <bool> dark;
+    in property <bool> mail;
+    in property <string> signature;
+    callback action(string,string,int,int,bool,bool);
+    private property <int> tab;
+    function apply(op:string,v:string){
+        if !root.locked { root.action(op,v,0,0,false,false); input.focus(); }
+    }
+    function measure(){
+        root.paper-width=round(canvas.width / 1px);
+        root.paper-height=round(canvas.height / 1px);
+        root.action("resize","",0,0,false,false);
+    }
+    changed dark => {root.measure();}
+    init => { root.measure(); }
+    min-height:125px; vertical-stretch:1;
+    border-radius:9px; background:DadoTheme.canvas; border-width:1px;
+    border-color:input.has-focus ? DadoTheme.accent : DadoTheme.line;
+    VerticalLayout {
+        padding:5px;spacing:3px;
+        HorizontalLayout {spacing:2px;alignment:start;
+            for label[i] in (root.es ? ["Texto","Estilo","Párrafo","Insertar"] : ["Text","Style","Paragraph","Insert"]): Button {
+                compact:true;ghost:true;checked:root.tab==i;text:label;clicked=>{root.tab=i;}
+            }
+            Button {compact:true;ghost:true;text:"↶";accessible-label:root.es ? "Deshacer" : "Undo";enabled:root.can-undo&&!root.locked;clicked=>{root.apply("undo","");}}
+            Button {compact:true;ghost:true;text:"↷";accessible-label:root.es ? "Rehacer" : "Redo";enabled:root.can-redo&&!root.locked;clicked=>{root.apply("redo","");}}
+        }
+        if root.tab==0: HorizontalLayout {spacing:2px;alignment:start;
+            for glyph[i] in [@image-url("icons/format-bold.svg"),@image-url("icons/format-italic.svg"),@image-url("icons/format-underline.svg"),@image-url("icons/format-strike.svg")]: Button {
+                compact:true;ghost:true;icon:glyph;enabled:!root.locked;
+                accessible-label:(root.es ? ["Negrita","Cursiva","Subrayado","Tachado"] : ["Bold","Italic","Underline","Strike"])[i];
+                checked:mod(floor(root.pen-flags / [1,2,4,8][i]),2)==1;
+                clicked=>{root.apply(["bold","italic","under","strike"][i],"");}
+            }
+            Button {compact:true;ghost:true;enabled:!root.locked;checked:root.pen-mark;text:root.es ? "Resaltar" : "Highlight";clicked=>{root.apply("mark","");}}
+            Button {compact:true;ghost:true;enabled:!root.locked;text:root.es ? "Limpiar" : "Clear";clicked=>{root.apply("reset","");}}
+        }
+        if root.tab==1: HorizontalLayout {spacing:5px;alignment:start;
+            ComboBox {enabled:!root.locked;model:["Sans","Serif","Mono"];current-index:root.pen-font;selected=>{root.apply("font",""+self.current-index);}}
+            ComboBox {enabled:!root.locked;model:["10","12","14","15","16","18","20","24","26","32","40","48"];current-value:""+root.pen-size;selected(v)=>{root.apply("size",v);}}
+            ComboBox {enabled:!root.locked;model:root.es ? ["Auto","Azul","Rojo","Verde","Violeta","Naranja"] : ["Auto","Blue","Red","Green","Purple","Orange"];current-index:root.pen-ink;selected=>{root.apply("ink",""+self.current-index);}}
+        }
+        if root.tab==2: HorizontalLayout {spacing:3px;alignment:start;
+            ComboBox {enabled:!root.locked;model:root.es ? ["Normal","Título","Subtítulo","Cita","Viñetas","Numerada","Tarea","Código","Hecha"] : ["Normal","Heading","Subtitle","Quote","Bullets","Numbered","Task","Code","Done"];current-index:root.pen-kind>8 ? 0 : root.pen-kind;selected=>{root.apply("kind",""+self.current-index);}}
+            ComboBox {enabled:!root.locked;model:root.es ? ["Izquierda","Centro","Derecha"] : ["Left","Center","Right"];current-index:root.pen-align;selected=>{root.apply("align",""+self.current-index);}}
+            Button {compact:true;ghost:true;text:"←";accessible-label:root.es ? "Reducir sangría" : "Outdent";clicked=>{root.apply("outdent","");}}
+            Button {compact:true;ghost:true;text:"→";accessible-label:root.es ? "Aumentar sangría" : "Indent";clicked=>{root.apply("indent","");}}
+        }
+        if root.tab==3: HorizontalLayout {spacing:3px;alignment:start;
+            Button {compact:true;text:root.es ? "Enlace" : "Link";clicked=>{root.tab=4;}}
+            Button {compact:true;text:root.es ? "Imagen" : "Image";clicked=>{root.apply("image","");}}
+            Button {compact:true;text:root.es ? "Tabla" : "Table";clicked=>{root.apply("table","");}}
+            if root.mail: Button {compact:true;text:root.es ? "Firma" : "Signature";enabled:!root.signature.is-empty;clicked=>{root.apply("signature","\n"+root.signature);}}
+        }
+        if root.tab==4: HorizontalLayout {spacing:3px;
+            url:=LineEdit {text:root.pen-link;placeholder-text:"https://";horizontal-stretch:1;}
+            Button {compact:true;text:root.es ? "Aplicar" : "Apply"; clicked=>{root.apply("link",url.text);root.tab=3;}}
+            Button {compact:true;text:root.es ? "Quitar" : "Remove"; clicked=>{root.apply("link","");root.tab=3;}}
+        }
+        Divider {}
+        canvas:=Rectangle {
+            vertical-stretch:1;clip:true;
+            changed width=>{root.measure();}
+            changed height=>{root.measure();}
+            Image {source:root.paper;width:parent.width;height:parent.height;image-fit:fill;}
+            input:=FocusScope {
+                enabled:!root.locked;
+                changed has-focus=>{root.action(self.has-focus ? "focus" : "blur","",0,0,false,false);}
+                key-pressed(ev)=>{
+                    if (ev.modifiers.control || ev.modifiers.meta) && (ev.text=="s" || ev.text=="f" || ev.text=="n") {return reject;}
+                    if ev.text==Key.Escape {return reject;}
+                    root.action(ev.text==Key.LeftArrow ? "left" : ev.text==Key.RightArrow ? "right" :
+                        ev.text==Key.UpArrow ? "up" : ev.text==Key.DownArrow ? "downkey" :
+                        ev.text==Key.Home ? "home" : ev.text==Key.End ? "end" :
+                        ev.text==Key.Return ? "enter" : ev.text==Key.Delete ? "delete" :
+                        ev.text==Key.Backspace ? "back" : (ev.text==Key.Tab || ev.text==Key.Backtab) ? "tab" : "key",
+                        ev.text,0,0,ev.modifiers.shift,ev.modifiers.control || ev.modifiers.meta);
+                    return accept;
+                }
+            }
+            TouchArea {
+                mouse-cursor:text;
+                pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.left{
+                    input.focus();root.action("down","",round(self.mouse-x / 1px),round(self.mouse-y / 1px),e.modifiers.shift,false);
+                }}
+                moved=>{if self.pressed{root.action("drag","",round(self.mouse-x / 1px),round(self.mouse-y / 1px),false,false);}}
+                double-clicked=>{root.action("word","",round(self.mouse-x / 1px),round(self.mouse-y / 1px),false,false);}
+                scroll-event(e)=>{root.action("wheel","",0,round(e.delta-y / 1px),false,false);return accept;}
+            }
+            if root.paper-extent>root.paper-height: Rectangle {
+                x:parent.width - self.width;width:9px;
+                Rectangle {width:6px;border-radius:3px;background:DadoTheme.accent;opacity:0.6;
+                    height:max(18px,parent.height * root.paper-height / max(1,root.paper-extent));
+                    y:(parent.height - self.height) * root.paper-offset / max(1,root.paper-extent - root.paper-height);}
+                TouchArea {
+                    moved=>{if self.pressed{root.action("scroll","",0,round(self.mouse-y / self.height * root.paper-extent - root.paper-height / 2),false,false);}}
+                    clicked=>{root.action("scroll","",0,round(self.mouse-y / self.height * root.paper-extent - root.paper-height / 2),false,false);}
+                }
+            }
+        }
+    }
+}

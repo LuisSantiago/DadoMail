@@ -51,7 +51,17 @@ jobs:
             echo "Embedded browser dependency detected"
             exit 1
           fi
+      - name: Enable visual review of synthetic data
+        if: runner.os == 'Linux'
+        run: echo "DADO_RENDER_PREVIEW_DIR=$RUNNER_TEMP/preview" >> "$GITHUB_ENV"
       - run: cargo test --locked --manifest-path native/Cargo.toml --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: native-ui
+          path: ${{ runner.temp }}/preview/*.png
+          retention-days: 7
+          if-no-files-found: error
       - run: cargo build --release --locked --manifest-path native/Cargo.toml --target ${{ matrix.target }}
       - name: Package Windows
         if: runner.os == 'Windows'

@@ -11,6 +11,15 @@ export component SuiteOverlay inherits Rectangle {
     in property <string> feedback-status; in property <bool> sending;
     callback command(string);
     private property <bool> form;
+    private property <int> tip-index: 0;
+    private property <[string]> tips: root.app-name == "DadoNotes" ?
+        (root.es ? ["Aplica un estilo al bloque activo. Pulsa + para continuar con otro formato.", "Captura una región con Ctrl+Alt+S o ⌘+⌥+S en macOS.", "Fija las notas que consultes a menudo para tenerlas a mano."] :
+        ["Style the active block. Press + to continue with another format.", "Capture a region with Ctrl+Alt+S or ⌘+⌥+S on macOS.", "Pin frequently used notes to keep them handy."]) :
+        root.app-name == "DadoMail" ?
+        (root.es ? ["Guarda un borrador con Ctrl+S o ⌘+S sin perder el formato.", "Revisa la cuenta de envío en Desde antes de responder.", "Busca mensajes de todas tus cuentas con Ctrl+F o ⌘+F."] :
+        ["Save a draft with Ctrl+S or ⌘+S to keep its formatting.", "Check the From account before replying.", "Search across accounts with Ctrl+F or ⌘+F."]) :
+        (root.es ? ["Usa el lápiz del explorador para editar sin conectarte.", "Prueba la conexión antes de guardar los cambios.", "Activa Solo lectura para explorar datos de producción."] :
+        ["Use the pencil in the navigator to edit without connecting.", "Test your connection before saving changes.", "Enable read-only mode when browsing production data."]);
     private property <bool> compact: root.height < 670px;
     background: DadoTheme.canvas;
     TouchArea {}
@@ -43,13 +52,10 @@ export component SuiteOverlay inherits Rectangle {
                             tip := HorizontalLayout { padding: root.compact ? 8px : 12px; spacing: 10px;
                                 Image { source: @image-url("icons/lightbulb.svg"); width: 22px; height: 22px; colorize: DadoTheme.accent; }
                                 VerticalLayout { spacing: 4px;
-                                    FieldLabel { text: root.es ? "Consejo" : "Tip"; }
-                                    Text { color: DadoTheme.text; font-size: 13px; wrap: word-wrap;
-                                        text: root.app-name == "DadoPass" ? (root.es ? "Usa una contraseña diferente para cada cuenta y el generador para crear claves seguras." : "Use a different password for every account and generate strong passwords.") :
-                                              root.app-name == "DadoMail" ? (root.es ? "Usa el buscador para encontrar mensajes de cualquiera de tus cuentas. Las imágenes externas no se cargan automáticamente." : "Use search to find mail across your accounts. Remote images are not loaded automatically.") :
-                                              root.app-name == "DadoNotes" ? (root.es ? "Captura una región con Ctrl+Alt+S o ⌘+⌥+S en macOS." : "Capture a region with Ctrl+Alt+S or ⌘+⌥+S on macOS.") :
-                                              (root.es ? "Usa el modo de solo lectura al explorar bases de datos de producción." : "Use read-only mode when exploring production databases.");
-                                    }
+                                    FieldLabel { text: (root.es ? "Consejo " : "Tip ") + (root.tip-index + 1) + " / 3"; }
+                                    Text { color: DadoTheme.text; font-size: 13px; wrap: word-wrap; text: root.tips[root.tip-index]; }
+                                }
+                                Button { text:"›"; compact:true; accessible-label:root.es ? "Consejo siguiente" : "Next tip"; clicked => { root.tip-index = root.tip-index == 2 ? 0 : root.tip-index + 1; }
                                 }
                             }
                         }
